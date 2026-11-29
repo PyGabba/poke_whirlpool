@@ -226,9 +226,30 @@ function renderSecondiList() {
     <div class="menu-item">
       <span class="menu-item-name">${item.name}</span>
       <span class="menu-item-price">€ ${item.price.toFixed(2).replace('.', ',')}</span>
-      <button class="add-btn" onclick="openCondimentoPicker('${item.id}','${item.name.replace(/'/g,"\\'")}',${item.price})">+ Aggiungi</button>
+      <div class="qty-ctrl">
+        <button class="fav-btn ${isFavourite(item.id) ? 'fav-active' : ''}"
+                onclick="toggleFavourite('${item.id}','${item.name.replace(/'/g,"\\'")}','secondiPiatti',${item.price})"
+                title="Preferiti">♥</button>
+        <button class="qty-btn" onclick="removeOneSecondo('${item.id}')">−</button>
+        <span class="qty-val" id="qty-${item.id}">0</span>
+        <button class="qty-btn" onclick="openCondimentoPicker('${item.id}','${item.name.replace(/'/g,"\\'")}',${item.price})">+</button>
+      </div>
     </div>
   `).join('');
+}
+
+// Le righe del carrello di un secondo, una per condimento
+function secondoLines(id) {
+  return cart.filter(c => c.id === id || c.id.startsWith(id + '-'));
+}
+
+// "−" toglie una porzione dall'ultimo condimento aggiunto
+function removeOneSecondo(id) {
+  const line = secondoLines(id).pop();
+  if (!line) return;
+  if (line.qty > 1) line.qty--;
+  else cart = cart.filter(c => c !== line);
+  updateCartUI();
 }
 
 let _secondoDraft = null;
@@ -347,6 +368,10 @@ function updateCartUI() {
     delete item.person;
   });
   localStorage.setItem('poke_cart', JSON.stringify(cart));
+  // il contatore di un secondo somma tutti i suoi condimenti
+  menu.secondiPiatti.forEach(dish => {
+    document.getElementById('qty-' + dish.id).textContent = secondoLines(dish.id).reduce((s, i) => s + (i.qty || 1), 0);
+  });
   const count = cart.reduce((s, i) => s + (i.qty || 1), 0);
   const total = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
   document.getElementById('cartCount').textContent    = count;
@@ -878,6 +903,7 @@ function addFavouriteById(itemId) {
   const item = favouriteItem(f);
   if (!item) { alert('Questo preferito non è più disponibile.'); return; }
   if (f.config && f.config.type) addToCart(item);
+  else if (menu.secondiPiatti.some(d => d.id === item.id)) openCondimentoPicker(item.id, item.name, item.price);
   else addFavouriteToCart(item.id, item.name, item.price);
 }
 
