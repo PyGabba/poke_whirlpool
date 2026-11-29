@@ -182,24 +182,8 @@ body { font-family: var(--font-body); background: var(--cream); color: var(--dar
 .paypal-amount-label { font-size: 0.85rem; color: var(--mid); }
 .paypal-amount { font-size: 1.3rem; font-weight: 700; color: #0070E0; }
 .paypal-hint { font-size: 0.78rem; color: var(--light); text-align: center; margin-bottom: 1rem; line-height: 1.5; }
-.paypal-confirm-btn {
-  width: 100%; background: #00b35a; color: #fff; border: none;
-  border-radius: 12px; padding: 0.8rem;
-  font-family: var(--font-display); font-size: 1rem; font-weight: 700;
-  cursor: pointer; transition: background 0.2s;
-}
-.paypal-confirm-btn:hover { background: #008f48; }
 
 /* ===== PAYPAL TIMER ===== */
-.paypal-confirm-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
-.paypal-timer {
-  background: rgba(255,255,255,0.25); border-radius: 50%;
-  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.78rem; font-weight: 700; font-family: var(--font-body);
-  flex-shrink: 0;
-}
-.paypal-confirm-btn:disabled { background: #7ab8a0; cursor: not-allowed; transform: none; }
-.paypal-confirm-btn:disabled .paypal-timer { background: rgba(255,255,255,0.35); }
 
 /* ===== SATISPAY MODAL ===== */
 .satispay-modal {
@@ -219,22 +203,6 @@ body { font-family: var(--font-body); background: var(--cream); color: var(--dar
 .satispay-amount-label { font-size: 0.85rem; color: var(--mid); }
 .satispay-amount { font-size: 1.3rem; font-weight: 700; color: #FF3B30; }
 .satispay-hint { font-size: 0.78rem; color: var(--light); text-align: center; margin-bottom: 1rem; line-height: 1.5; }
-.satispay-confirm-btn {
-  width: 100%; background: #00b35a; color: #fff; border: none;
-  border-radius: 12px; padding: 0.8rem;
-  font-family: var(--font-display); font-size: 1rem; font-weight: 700;
-  cursor: pointer; transition: background 0.2s;
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6rem;
-}
-.satispay-confirm-btn:hover { background: #008f48; }
-.satispay-timer {
-  background: rgba(255,255,255,0.25); border-radius: 50%;
-  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.78rem; font-weight: 700; font-family: var(--font-body);
-  flex-shrink: 0;
-}
-.satispay-confirm-btn:disabled { background: #7ab8a0; cursor: not-allowed; transform: none; }
-.satispay-confirm-btn:disabled .satispay-timer { background: rgba(255,255,255,0.35); }
 
 /* ===== CUSTOMER HISTORY ===== */
 .history-panel {

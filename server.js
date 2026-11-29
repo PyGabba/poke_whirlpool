@@ -167,14 +167,6 @@ const badTexts = ({ customerName, notes, payerName, customerEmail }) => !optiona
   || !optionalText(notes, 500) || !optionalText(payerName, 60) || !optionalText(customerEmail, 200);
 const BAD_TEXTS = 'Dati dell\'ordine non validi: nome, email o note troppo lunghi.';
 
-// Controllo dell'ordine prima che il cliente paghi: tutto ciò che può farlo rifiutare dopo
-app.post('/api/orders/check', (req, res) => {
-  if (badTexts(req.body)) return res.status(400).json({ error: BAD_TEXTS });
-  const result = checkOrder(menu, req.body.items, req.body.total);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  res.json({ success: true });
-});
-
 app.post('/api/orders', async (req, res) => {
   const { customerName, items, total, notes, bacchette, customerEmail, paymentMethod, payerName } = req.body;
   const customer = typeof customerName === 'string' ? customerName.trim() : '';

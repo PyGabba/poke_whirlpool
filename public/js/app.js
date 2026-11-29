@@ -378,7 +378,7 @@ function setupCart() {
 function openCart()  { document.getElementById('cartDrawer').classList.add('open');    document.getElementById('cartOverlay').classList.add('show'); }
 function closeCart() { document.getElementById('cartDrawer').classList.remove('open'); document.getElementById('cartOverlay').classList.remove('show'); }
 
-const SEND_FAILED = "Ordine non inviato. Se hai già pagato, contatta l'organizzatore.";
+const SEND_FAILED = 'Ordine non inviato. Non pagare e riprova.';
 let _checkingPayment = false;
 
 // ===== NOMI SU SATISPAY / PAYPAL, salvati sul dispositivo =====
@@ -423,7 +423,7 @@ function setupWalletModal() {
   });
 }
 
-// Controlla l'ordine sul server prima di aprire il pagamento
+// Invia l'ordine e apre il pagamento: la cucina lo vede solo dopo che è stato accettato
 async function startPayment(method) {
   if (_checkingPayment) return;
   if (!cart.length) { alert('Il carrello è vuoto!'); return; }
@@ -433,24 +433,15 @@ async function startPayment(method) {
   const win = isMobileDevice() ? window.open('', '_blank') : null;
   _checkingPayment = true;
   try {
-    const total = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
-    const res = await fetch('/api/orders/check', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({
-        items:         splitByPerson(cart, mainName()),
-        total:         total.toFixed(2),
-        customerName:  document.getElementById('customerName').value,
-        customerEmail: document.getElementById('customerEmail').value.trim() || null,
-        notes:         document.getElementById('orderNotes').value,
-        payerName:     orderWallet(method),
-      }),
-    });
-    if (!res.ok) throw new Error((await res.json()).error);
-    (method === 'paypal' ? openPaypalModal : openSatispayModal)(win);
+    const { data, total } = await submitOrder(method);
+    if (!data.success) throw new Error(data.error);
+    (method === 'paypal' ? openPaypalModal : openSatispayModal)(win, total);
+    showSentState(method, data);
+    startRejectionPolling(data.order.id);
+    clearSentOrder();
   } catch (e) {
     if (win) win.close();
-    alert(e.message || 'Errore di connessione. Riprova.');
+    alert(`${SEND_FAILED}\n${e.message || ''}`);
   } finally {
     _checkingPayment = false;
   }
@@ -475,22 +466,21 @@ async function submitOrder(paymentMethod) {
   return { data: await res.json(), total };
 }
 
-function showSuccessModal(orderNumber, name, total, realOrderCount, paid) {
-  document.getElementById('successTitle').textContent = paid ? 'Ordine confermato!' : 'Ordine in attesa di conferma';
-  const modalText = document.getElementById('modalText');
-  modalText.textContent = `Ordine #${realOrderCount || orderNumber}${name ? ` per ${name}` : ''} · € ${total.toFixed(2).replace('.', ',')}`;
-  const state = document.createElement('div');
-  state.textContent = paid ? 'Pagamento ricevuto: è in cucina.' : 'Andrà in cucina dopo la conferma del pagamento.';
-  modalText.appendChild(state);
+// Dentro la finestra di pagamento: l'ordine è già partito
+function showSentState(method, { order, realOrderCount }) {
+  const el = document.getElementById(method + 'State');
+  el.textContent = `Ordine #${realOrderCount || order.orderNumber} inviato, in attesa di conferma. Completa il pagamento.`;
   if (realOrderCount) {
     const line = document.createElement('div');
-    line.style.cssText = 'margin-top:0.6rem;font-weight:600';
     line.textContent = realOrderCount === 1
       ? '🎉 È il tuo primo ordine!'
       : `🎉 Con questo, hai effettuato ${realOrderCount} ordini`;
-    modalText.appendChild(line);
+    el.appendChild(line);
   }
-  document.getElementById('successModal').classList.add('show');
+}
+
+function clearSentOrder() {
+  closeCart();
   cart = [];
   document.querySelectorAll('.qty-val').forEach(el => el.textContent = '0');
   updateCartUI();
@@ -527,38 +517,10 @@ function setupOrder() {
   // Satispay
   document.getElementById('satispayBtn').addEventListener('click', () => startPayment('satispay'));
   document.getElementById('closeSatispay').addEventListener('click', closeSatispayModal);
-  document.getElementById('satispayConfirm').addEventListener('click', async () => {
-    const btn  = document.getElementById('satispayConfirm');
-    btn.disabled = true; btn.querySelector('#satispayBtnText').textContent = 'Invio in corso...';
-    const name = document.getElementById('customerName').value;
-    try {
-      const { data, total } = await submitOrder('satispay');
-      if (data.success) { closeSatispayModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount, data.order.paid); startRejectionPolling(data.order.id); }
-      else alert(`${SEND_FAILED}\n${data.error || ''}`);
-    } catch(e) { alert(SEND_FAILED); }
-    btn.querySelector('#satispayBtnText').textContent = '✓ Ho pagato — Invia ordine';
-    btn.disabled = false;
-  });
 
   // PayPal
   document.getElementById('checkoutBtn').addEventListener('click', () => startPayment('paypal'));
   document.getElementById('closePaypal').addEventListener('click', closePaypalModal);
-  document.getElementById('paypalConfirm').addEventListener('click', async () => {
-    const btn  = document.getElementById('paypalConfirm');
-    btn.disabled = true; btn.querySelector('#paypalBtnText').textContent = 'Invio in corso...';
-    const name = document.getElementById('customerName').value;
-    try {
-      const { data, total } = await submitOrder('paypal');
-      if (data.success) { closePaypalModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount, data.order.paid); startRejectionPolling(data.order.id); }
-      else alert(`${SEND_FAILED}\n${data.error || ''}`);
-    } catch(e) { alert(SEND_FAILED); }
-    btn.querySelector('#paypalBtnText').textContent = '✓ Ho pagato — Invia ordine';
-    btn.disabled = false;
-  });
-
-  document.getElementById('modalClose').addEventListener('click', () => {
-    document.getElementById('successModal').classList.remove('show');
-  });
 }
 
 function isMobileDevice() {
@@ -567,10 +529,8 @@ function isMobileDevice() {
 
 // ===== PAYPAL QR =====
 const PAYPAL_ME = 'gabrielefelici98';
-let _paypalTimerInterval = null;
 
-function openPaypalModal(win) {
-  const total     = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
+function openPaypalModal(win, total) {
   const amount    = total.toFixed(2);
   const paypalUrl = `https://www.paypal.com/paypalme/${PAYPAL_ME}/${amount}EUR`;
   if (win) win.location = paypalUrl;
@@ -584,29 +544,17 @@ function openPaypalModal(win) {
     el.style.cssText = 'width:160px;height:160px;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;color:#003087;word-break:break-all;';
     el.textContent = paypalUrl;
   }
-  const btn     = document.getElementById('paypalConfirm');
-  const timerEl = document.getElementById('paypalTimer');
-  btn.disabled = true; timerEl.style.display = 'flex';
-  let remaining = 15; timerEl.textContent = remaining;
-  clearInterval(_paypalTimerInterval);
-  _paypalTimerInterval = setInterval(() => {
-    remaining--; timerEl.textContent = remaining;
-    if (remaining <= 0) { clearInterval(_paypalTimerInterval); btn.disabled = false; timerEl.style.display = 'none'; }
-  }, 1000);
   document.getElementById('paypalModal').classList.add('show');
 }
 
 function closePaypalModal() {
-  clearInterval(_paypalTimerInterval);
   document.getElementById('paypalModal').classList.remove('show');
 }
 
 // ===== SATISPAY QR =====
 const SATISPAY_NAME = 'S6Y-CON--77B75E49-43A0-40D4-9D20-9620A9B11D88';
-let _satispayTimerInterval = null;
 
-function openSatispayModal(win) {
-  const total       = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
+function openSatispayModal(win, total) {
   const amount      = total.toFixed(2);
   const satispayUrl = `https://web.satispay.com/app/match/link/user/${SATISPAY_NAME}?amount=${amount*100}&currency=EUR`;
   if (win) win.location = satispayUrl;
@@ -620,20 +568,10 @@ function openSatispayModal(win) {
     el.style.cssText = 'width:160px;height:160px;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;word-break:break-all;';
     el.textContent = satispayUrl;
   }
-  const btn     = document.getElementById('satispayConfirm');
-  const timerEl = document.getElementById('satispayTimer');
-  btn.disabled = true; timerEl.style.display = 'flex';
-  let remaining = 15; timerEl.textContent = remaining;
-  clearInterval(_satispayTimerInterval);
-  _satispayTimerInterval = setInterval(() => {
-    remaining--; timerEl.textContent = remaining;
-    if (remaining <= 0) { clearInterval(_satispayTimerInterval); btn.disabled = false; timerEl.style.display = 'none'; }
-  }, 1000);
   document.getElementById('satispayModal').classList.add('show');
 }
 
 function closeSatispayModal() {
-  clearInterval(_satispayTimerInterval);
   document.getElementById('satispayModal').classList.remove('show');
 }
 

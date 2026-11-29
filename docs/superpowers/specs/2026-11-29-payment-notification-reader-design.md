@@ -47,9 +47,7 @@ An order reaches the kitchen only after it is accepted. Until then the order pag
 - On a tap on a payment button, if the order's name has no wallet name for that method, ask for it before opening the payment window. Label: the name exactly as shown in Satispay or PayPal.
 - The name settings show both fields for the main name and for each colleague.
 - The order carries `payerName`. It is kept on the live order only, not in MongoDB.
-- Before opening the payment window, the cart is sent to `POST /api/orders/check`, so a price mismatch is reported **before** money moves.
-- If sending the order fails after payment, show an error that says to contact the organiser.
-- The success window says the payment is awaiting confirmation.
+- A tap on a payment button sends the order (checked on the server) and then opens the payment. There is no "Ho pagato" step: the payment window says the order is awaiting confirmation (changed 2026-11-29).
 
 ## Server
 

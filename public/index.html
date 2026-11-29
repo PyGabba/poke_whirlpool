@@ -123,12 +123,7 @@
       <span class="paypal-amount" id="paypalAmount">€ 0,00</span>
     </div>
     <p class="paypal-hint">Apri l'app PayPal e scansiona il codice QR per completare il pagamento</p>
-    <div class="paypal-actions">
-      <button class="paypal-confirm-btn" id="paypalConfirm" disabled>
-        <span id="paypalBtnText">✓ Ho pagato — Invia ordine</span>
-        <span id="paypalTimer" class="paypal-timer">60</span>
-      </button>
-    </div>
+    <p class="paypal-hint" id="paypalState" role="status"></p>
   </div>
 </div>
 
@@ -150,12 +145,7 @@
       <span class="satispay-amount" id="satispayAmount">€ 0,00</span>
     </div>
     <p class="satispay-hint">Apri l'app Satispay e scansiona il codice QR per completare il pagamento</p>
-    <div class="satispay-actions">
-      <button class="satispay-confirm-btn" id="satispayConfirm" disabled>
-        <span id="satispayBtnText">✓ Ho pagato — Invia ordine</span>
-        <span id="satispayTimer" class="satispay-timer">60</span>
-      </button>
-    </div>
+    <p class="satispay-hint" id="satispayState" role="status"></p>
   </div>
 </div>
 
@@ -198,9 +188,6 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="successModal">
-  <div class="modal"><div class="modal-icon">🍣</div><h2 id="successTitle">Ordine in attesa di conferma</h2><p id="modalText"></p><button class="modal-btn" id="modalClose">Torna al menu</button></div>
-</div>
 <div class="modal-overlay" id="rejectedModal">
   <div class="modal rejected-modal">
     <div class="modal-icon">❌</div>
