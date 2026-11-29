@@ -54,47 +54,6 @@ if (!process.env.ADMIN_KEY) console.warn('⚠️  ADMIN_KEY not set — kitchen 
 const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 // ── Mailer (Brevo HTTPS API — works on Render) ───────────────────────────────
-async function sendRejectionEmail({ to, orderNumber, reason, paymentMethod }) {
-  if (!to) return;
-  if (!process.env.BREVO_API_KEY) {
-    console.warn('⚠️  BREVO_API_KEY not set — rejection emails disabled.');
-    return;
-  }
-
-  const refundNote = paymentMethod === 'paypal'
-    ? 'Il rimborso verrà accreditato automaticamente sul tuo PayPal entro 24 ore.'
-    : paymentMethod === 'satispay'
-    ? 'Il rimborso verrà accreditato automaticamente sul tuo Satispay entro 24 ore.'
-    : 'Contattaci per il rimborso.';
-
-  const html = `
-    <div style="font-family:sans-serif;max-width:480px;margin:auto">
-      <h2 style="color:#e8253a">❌ Ordine Rifiutato</h2>
-      <p>Ci dispiace, il tuo ordine <strong>#${String(orderNumber).padStart(3,'0')}</strong> è stato rifiutato.</p>
-      ${reason ? `<p><strong>Motivo:</strong> ${escHtml(reason)}</p>` : ''}
-      <div style="background:#fff8f8;border:1px solid #fdd;border-radius:8px;padding:12px;margin-top:16px">
-        <strong>💸 Rimborso</strong><br>${refundNote}
-      </div>
-      <p style="margin-top:20px;color:#888;font-size:0.85rem">Per assistenza rispondi a questa email.</p>
-    </div>`;
-
-  await axios.post(
-    'https://api.brevo.com/v3/smtp/email',
-    {
-      sender:      { name: 'Poke Whirlpool', email: process.env.BREVO_FROM },
-      to:          [{ email: to }],
-      subject:     `Il tuo ordine #${String(orderNumber).padStart(3,'0')} è stato rifiutato`,
-      htmlContent: html,
-    },
-    {
-      headers: {
-        'api-key':      process.env.BREVO_API_KEY,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-}
-
 async function sendItemRefundEmail({ to, orderNumber, itemName, paymentMethod }) {
   if (!to) return;
   if (!process.env.BREVO_API_KEY) {
@@ -265,17 +224,6 @@ app.patch('/api/orders/:id/reject', adminOnly, async (req, res) => {
     await Customer.updateOne({ 'orderHistory.orderId': order.id }, { $set: { 'orderHistory.$.rejected': true } });
   } catch (e) {
     console.error('Failed to mark history entry rejected:', e.message);
-  }
-  try {
-    await sendRejectionEmail({
-      to:            order.customerEmail,
-      orderNumber:   order.orderNumber,
-      reason:        order.rejectionReason,
-      paymentMethod: order.paymentMethod,
-    });
-    console.log(`📧  Rejection email sent to ${order.customerEmail}`);
-  } catch (e) {
-    console.error('Email send error:', e.message);
   }
   res.json({ success: true, order });
 });

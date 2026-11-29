@@ -39,7 +39,7 @@ Confirm Satispay and PayPal payments without checking the wallet apps by hand. A
 An order reaches the kitchen only after it is accepted. Until then the order page shows "Ordine in attesa di conferma" (changed 2026-11-29 after the first test).
 
 - **Accept** sets `paid = true`. It does not change the preparation status.
-- **Dismiss** uses the existing reject route, including the rejection email.
+- **Dismiss** uses the existing reject route. No email is sent (changed 2026-11-29); the order page shows the rejection.
 
 ## Web app
 

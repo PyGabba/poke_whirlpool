@@ -123,7 +123,7 @@ class OrderService : Service() {
         if (state == "unpaid") {
             val accept = Intent(this, OrderService::class.java).setAction(ACCEPT)
                 .setData(Uri.parse("order:$id")).putExtra(EXTRA_ID, id)
-            // Il rifiuto passa dall'app, che chiede conferma: parte un'email al cliente
+            // Il rifiuto passa dall'app, che chiede conferma: non si può annullare
             val reject = Intent(this, MainActivity::class.java)
                 .setData(Uri.parse("order:$id")).putExtra(EXTRA_ID, id)
             builder.addAction(action("Accetta", PendingIntent.getService(this, 0, accept, FLAGS)))

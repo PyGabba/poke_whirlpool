@@ -194,7 +194,7 @@ class MainActivity : Activity() {
         val paid = if (order.optBoolean("paid")) "\n\nATTENZIONE: risulta già pagato." else ""
         AlertDialog.Builder(this)
             .setTitle("Rifiutare l'ordine?")
-            .setMessage("${describe(order)}\n\nPartirà l'email di rifiuto.$paid")
+            .setMessage("${describe(order)}$paid")
             .setPositiveButton("Rifiuta") { _, _ -> send { Api.reject(this, order.getString("id")) } }
             .setNegativeButton("Annulla", null)
             .show()
