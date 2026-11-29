@@ -160,19 +160,7 @@ function updateBuilderQuotas() {
   renderBuilderSummary();
 }
 
-function calcPokePrice(build = pokeBuilder) {
-  const { proteine, fruttaVerdura, salse, topping, size } = build;
-  const limits = menu.pokeSizes[size];
-  const comps  = menu.pokeComponents;
-  let price = limits.price;
-  if (proteine.length > limits.proteine) price += (proteine.length - limits.proteine) * 2;
-  const extraOf = (list, name) => { const f = list.find(x => (typeof x === 'string' ? x : x.name) === name); return (f && f.extra) || 0; };
-  proteine.forEach(n      => price += extraOf(comps.proteine, n));
-  topping.forEach(n       => price += extraOf(comps.topping, n));
-  fruttaVerdura.forEach(n => price += extraOf(comps.fruttaVerdura, n));
-  salse.forEach(n         => price += extraOf(comps.salse, n));
-  return price;
-}
+function calcPokePrice(build = pokeBuilder) { return pokePrice(menu, build); }
 
 function renderBuilderSummary() {
   const { base, proteine, fruttaVerdura, salse, topping, size } = pokeBuilder;
@@ -1084,7 +1072,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Hamburger componibile ─────────────────────────────────────────────────────
 let burgerBuilder = null;
-const BURGER_LIMITS = { pane: 1, proteina: 1, verdure: 2, formaggio: 1, salsa: 1, topping: 1 };   // 'extra' = illimitati
 
 function resetBurger() {
   burgerBuilder = { pane: [], proteina: [], verdure: [], formaggio: [], salsa: [], topping: [], extra: [], menu: false, bevanda: 'Bibita' };
@@ -1133,16 +1120,7 @@ function toggleBurgerChip(chip) {
   updateBurgerUI();
 }
 
-function calcBurgerPrice(bb = burgerBuilder) {
-  const b = menu.burger;
-  let price = b.price;
-  const extraOf = (list, name) => { const f = list.map(burgerOpt).find(x => x.name === name); return (f && f.extra) || 0; };
-  bb.pane.forEach(n     => price += extraOf(b.pane, n));
-  bb.proteina.forEach(n => price += extraOf(b.proteina, n));
-  price += bb.extra.length;
-  if (bb.menu) price += b.menuExtra;
-  return price;
-}
+function calcBurgerPrice(bb = burgerBuilder) { return burgerPrice(menu, bb); }
 
 function burgerDetail() {
   const bb = burgerBuilder;
