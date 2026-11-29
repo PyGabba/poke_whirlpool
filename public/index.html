@@ -173,10 +173,26 @@
     <form id="namesForm">
       <label for="mainNameInput">Il tuo nome</label>
       <input type="text" id="mainNameInput" maxlength="40" required autocomplete="off">
+      <label for="mainSatispay">Nome su Satispay</label>
+      <input type="text" id="mainSatispay" maxlength="60" autocomplete="off">
+      <label for="mainPaypal">Nome su PayPal</label>
+      <input type="text" id="mainPaypal" maxlength="60" autocomplete="off">
       <div id="otherNames"></div>
       <button type="button" class="names-add" id="addNameBtn">+ Aggiungi collega</button>
       <button type="submit" class="modal-btn">Salva</button>
       <button type="button" class="names-add" id="namesCancel">Annulla</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="walletModal">
+  <div class="modal names-modal" role="dialog" aria-modal="true" aria-labelledby="walletTitle">
+    <h2 id="walletTitle">Il tuo nome per il pagamento</h2>
+    <form id="walletForm">
+      <label for="walletInput" id="walletLabel"></label>
+      <input type="text" id="walletInput" maxlength="60" required autocomplete="off">
+      <button type="submit" class="modal-btn">Continua al pagamento</button>
+      <button type="button" class="names-add" id="walletCancel">Annulla</button>
     </form>
   </div>
 </div>

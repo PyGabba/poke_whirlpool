@@ -19,4 +19,16 @@ function splitByPerson(cart, main) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { cleanName, peopleFor, splitByPerson };
+// Nome mostrato in Satispay / PayPal, per persona: { nome: { satispay, paypal } }
+function walletFor(wallets, name, method) {
+  return (Object.prototype.hasOwnProperty.call(wallets, name) && wallets[name] && wallets[name][method]) || '';
+}
+
+function withWallet(wallets, name, method, value) {
+  const own = Object.prototype.hasOwnProperty.call(wallets, name) ? wallets[name] : {};
+  const entry = { ...own, [method]: String(value || '').trim().slice(0, 60).trim() };
+  if (!entry[method]) delete entry[method];
+  return { ...wallets, [name]: entry };
+}
+
+if (typeof module !== 'undefined') module.exports = { cleanName, peopleFor, splitByPerson, walletFor, withWallet };

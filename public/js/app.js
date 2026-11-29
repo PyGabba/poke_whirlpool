@@ -380,11 +380,54 @@ function closeCart() { document.getElementById('cartDrawer').classList.remove('o
 const SEND_FAILED = "Ordine non inviato. Se hai già pagato, contatta l'organizzatore.";
 let _checkingPayment = false;
 
+// ===== NOMI SU SATISPAY / PAYPAL, salvati sul dispositivo =====
+const WALLET_APPS = { satispay: 'Satispay', paypal: 'PayPal' };
+let _walletRequest = null;   // { name, method } mentre la finestra è aperta
+
+function loadWallets() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('poke_wallets') || '{}');
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveWallet(name, method, value) {
+  localStorage.setItem('poke_wallets', JSON.stringify(withWallet(loadWallets(), name, method, value)));
+}
+
+function orderWallet(method) {
+  return walletFor(loadWallets(), cleanName(document.getElementById('customerName').value), method);
+}
+
+function askWallet(method) {
+  _walletRequest = { name: cleanName(document.getElementById('customerName').value), method };
+  document.getElementById('walletLabel').textContent = `Il tuo nome esattamente come appare su ${WALLET_APPS[method]}`;
+  document.getElementById('walletInput').value = '';
+  document.getElementById('walletModal').classList.add('show');
+  document.getElementById('walletInput').focus();
+}
+
+function setupWalletModal() {
+  const modal = document.getElementById('walletModal');
+  document.getElementById('walletCancel').addEventListener('click', () => modal.classList.remove('show'));
+  document.getElementById('walletForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const value = document.getElementById('walletInput').value.trim();
+    if (!value || !_walletRequest) return;
+    saveWallet(_walletRequest.name, _walletRequest.method, value);
+    modal.classList.remove('show');
+    startPayment(_walletRequest.method);   // il tocco su "Continua" permette di aprire l'app di pagamento
+  });
+}
+
 // Controlla l'ordine sul server prima di aprire il pagamento
 async function startPayment(method) {
   if (_checkingPayment) return;
   if (!cart.length) { alert('Il carrello è vuoto!'); return; }
   if (!validateName()) return;
+  if (!orderWallet(method)) return askWallet(method);
   // la finestra va aperta subito nel tocco: dopo un await il telefono la blocca
   const win = isMobileDevice() ? window.open('', '_blank') : null;
   _checkingPayment = true;
@@ -418,6 +461,7 @@ async function submitOrder(paymentMethod) {
       notes:        document.getElementById('orderNotes').value,
       bacchette:    document.getElementById('bacchette').checked,
       paymentMethod: paymentMethod || 'unknown',
+      payerName:     orderWallet(paymentMethod),
     }),
   });
   return { data: await res.json(), total };
@@ -470,6 +514,7 @@ function validateName() {
 }
 
 function setupOrder() {
+  setupWalletModal();
   // Satispay
   document.getElementById('satispayBtn').addEventListener('click', () => startPayment('satispay'));
   document.getElementById('closeSatispay').addEventListener('click', closeSatispayModal);
@@ -646,22 +691,34 @@ function setPerson(select) {
 function addNameRow(value) {
   const row = document.createElement('div');
   row.className = 'name-row';
-  const input = document.createElement('input');
-  input.maxLength = 40;
-  input.value = value;
-  input.setAttribute('aria-label', 'Nome del collega');
+  const field = (cls, label, text, max) => {
+    const el = document.createElement('input');
+    el.className = cls;
+    el.maxLength = max;
+    el.value = text;
+    el.placeholder = label;
+    el.setAttribute('aria-label', label);
+    return el;
+  };
+  const input = field('name-input', 'Nome del collega', value, 40);
+  const wallets = loadWallets();
+  const accounts = Object.entries(WALLET_APPS).map(([method, app]) =>
+    field('wallet-' + method, `Nome su ${app}`, walletFor(wallets, value, method), 60));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = '✕';
   remove.setAttribute('aria-label', 'Rimuovi collega');
   remove.addEventListener('click', () => row.remove());
-  row.append(input, remove);
+  row.append(input, remove, ...accounts);
   document.getElementById('otherNames').appendChild(row);
   return input;
 }
 
 function openNamesModal() {
   document.getElementById('mainNameInput').value = _names.main;
+  const wallets = loadWallets();
+  document.getElementById('mainSatispay').value = walletFor(wallets, _names.main, 'satispay');
+  document.getElementById('mainPaypal').value   = walletFor(wallets, _names.main, 'paypal');
   document.getElementById('otherNames').innerHTML = '';
   _names.others.forEach(addNameRow);
   document.getElementById('namesCancel').hidden = !_names.main;   // al primo accesso il nome è obbligatorio
@@ -679,7 +736,14 @@ function setupNames() {
     e.preventDefault();
     const main = cleanName(document.getElementById('mainNameInput').value);
     if (!main) return document.getElementById('mainNameInput').focus();
-    saveNames(main, [...document.querySelectorAll('#otherNames input')].map(i => i.value));
+    const rows = [...document.querySelectorAll('#otherNames .name-row')];
+    saveNames(main, rows.map(row => row.querySelector('.name-input').value));
+    saveWallet(main, 'satispay', document.getElementById('mainSatispay').value);
+    saveWallet(main, 'paypal',   document.getElementById('mainPaypal').value);
+    rows.forEach(row => {
+      const name = cleanName(row.querySelector('.name-input').value);
+      if (name && name !== main) Object.keys(WALLET_APPS).forEach(m => saveWallet(name, m, row.querySelector('.wallet-' + m).value));
+    });
     modal.classList.remove('show');
     useMainName();
     updateCartUI();
