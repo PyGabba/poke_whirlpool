@@ -354,10 +354,10 @@ function updateCartUI() {
   itemsEl.innerHTML = cart.map(item => `
     <div class="cart-item">
       <div class="cart-item-header">
-        <span class="cart-item-name">${item.name}${item.qty > 1 ? ` ×${item.qty}` : ''}</span>
+        <span class="cart-item-name">${escHtml(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ''}</span>
         <span class="cart-item-price">€ ${(item.price * (item.qty || 1)).toFixed(2).replace('.', ',')}</span>
       </div>
-      ${item.detail ? `<p class="cart-item-detail">${item.detail}</p>` : ''}
+      ${item.detail ? `<p class="cart-item-detail">${escHtml(item.detail)}</p>` : ''}
       ${portionSelects(item)}
       <div class="cart-item-actions"><button class="remove-btn" onclick="removeFromCart('${item.id}')">✕ Rimuovi</button></div>
     </div>
@@ -1064,7 +1064,7 @@ async function checkForRejection() {
 
 function showRejectionModal(order) {
   const reasonText = order.rejectionReason
-    ? `Motivo: <em>${order.rejectionReason}</em>`
+    ? `Motivo: <em>${escHtml(order.rejectionReason)}</em>`
     : '';
   document.getElementById('rejectedModalText').innerHTML =
     `Il tuo ordine <strong>#${String(order.orderNumber).padStart(3,'0')}</strong> è stato rifiutato.${reasonText ? '<br>' + reasonText : ''}`;

@@ -186,13 +186,14 @@
 <header>
   <h1>Poke <span>Garden</span> <small style="font-family:'DM Sans',sans-serif;font-size:0.7rem;font-weight:400;color:#aaa;margin-left:6px">cucina</small></h1>
   <div class="header-right">
-    <button class="bulk-btn bulk-prepare" id="btn-prepare-archive" onclick="prepareOrArchiveAll()">🔥 Prepara tutti</button>
-    <button class="bulk-btn bulk-reject"  onclick="rejectAll()">❌ Rifiuta tutti</button>
+    <button class="bulk-btn bulk-prepare" id="btn-prepare-archive" hidden onclick="prepareOrArchiveAll()">🔥 Prepara tutti</button>
+    <button class="bulk-btn bulk-reject" id="btn-reject-all" hidden onclick="rejectAll()">❌ Rifiuta tutti</button>
     <label class="auto-label">
       <input type="checkbox" id="auto-refresh" checked onchange="toggleAuto()" />
       Auto 15s
     </label>
     <button class="refresh-btn" onclick="loadOrders()">🔄 Aggiorna</button>
+    <button class="bulk-btn bulk-archive" id="btn-key" onclick="unlock()">🔑 Chiave cucina</button>
     <span id="last-update"></span>
   </div>
 </header>
@@ -277,7 +278,7 @@ function nameCell(order, item) {
   return (escHtml(who) || '—') + escHtml(item.nameSuffix) + owner;
 }
 
-function rowsForOrder(order) {
+function rowsForOrder(order, unlocked) {
   const statusMap = {
     pending:   { label: '⏳ Ricevuto',        cls: 'pill-received'  },
     received:  { label: '⏳ Ricevuto',        cls: 'pill-received'  },
@@ -302,6 +303,7 @@ function rowsForOrder(order) {
     ? `<span class="status-pill pill-ready">💶 Pagato</span>`
     : `<span class="status-pill pill-unpaid">❓ Da verificare ${payApp}</span>
        <button class="paid-btn" onclick="markPaid('${order.id}', this)">Pagato</button>`;
+  if (!unlocked) actionBtn = '';
 
   // Refunded items are dropped from the kitchen view entirely — their row is removed.
   const indexedItems = order.items.map((item, i) => ({ item, i }));
@@ -309,7 +311,9 @@ function rowsForOrder(order) {
   // una riga per porzione
   const portions = indexedItems.filter(x => !x.item.refunded).flatMap(x => {
     const n = Math.min(Number(x.item.qty) || 1, 50);   // shortcut: la quantità arriva dal client, tetto per non bloccare la pagina
-    return Array.from({ length: n }, (_, copy) => ({ item: { ...x.item, qty: 1 }, i: x.i, copy, copies: n }));
+    // nome e dettaglio arrivano dal cliente: si neutralizzano qui, una volta sola
+    const safe = { ...x.item, qty: 1, name: escHtml(x.item.name), detail: escHtml(x.item.detail) };
+    return Array.from({ length: n }, (_, copy) => ({ item: { ...safe }, i: x.i, copy, copies: n }));
   });
   // stesso nome su più righe dello stesso ordine: jack-1, jack-2
   const who = item => item.person || order.customerName;
@@ -338,7 +342,7 @@ function rowsForOrder(order) {
     const isBurger = isBurgerItem(item);
     const parsed = isBurger ? null : parsePokeDetail(item.detail);
     // il rimborso vale per tutta la voce, quindi un solo pulsante sulla prima porzione
-    const refundBtn = copy ? '' : `<button class="refund-btn" onclick="refundItem('${order.id}', ${i}, this)">💸 Rimborsa${copies > 1 ? ` tutti (${copies})` : ''}</button>`;
+    const refundBtn = copy || !unlocked ? '' : `<button class="refund-btn" onclick="refundItem('${order.id}', ${i}, this)">💸 Rimborsa${copies > 1 ? ` tutti (${copies})` : ''}</button>`;
     const size   = sizeLabel(item.name);
     const isTradizionale = !item.detail || (!item.detail.includes('·') && !item.detail.includes('Base:'));
     const itemWantsChopsticks = wantsChopsticks
@@ -354,7 +358,7 @@ function rowsForOrder(order) {
     const orderTotal = parseFloat(order.total || 0).toFixed(2).replace('.', ',');
     const allergyCell = idx === 0
       ? `<td class="td-allergy" rowspan="${rowCount}">
-           <div style="margin-bottom:5px">${allergyNote}</div>
+           <div style="margin-bottom:5px">${escHtml(allergyNote)}</div>
          </td>
          <td class="order-action-cell" rowspan="${rowCount}">
            <strong style="font-size:0.88rem;color:#2e7d32;white-space:nowrap">Tot: € ${orderTotal}</strong>
@@ -364,7 +368,7 @@ function rowsForOrder(order) {
 
     if (isTradizionale && !isBurger) {
       return `
-        <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.id : ''}">
+        <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.orderNumber : ''}">
           <td class="td-name">${nameCell(order, item)}</td>
           <td><span class="size-badge size-tradizionale">Tradizionale</span></td>
           <td colspan="5" style="font-size:0.82rem">
@@ -382,7 +386,7 @@ function rowsForOrder(order) {
 
     if (!parsed && !isBurger) {
       return `
-        <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.id : ''}">
+        <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.orderNumber : ''}">
           <td class="td-name">${nameCell(order, item)}</td>
           <td>${size ? `<span class="size-badge ${size.cls}">${size.label}</span>` : ''}</td>
           <td colspan="5" style="font-size:0.82rem;color:#555">
@@ -410,7 +414,7 @@ function rowsForOrder(order) {
       const topHTML  = b.topping.map(t => tag('topping-tag topping-plain', t)).join('')
                      + b.extra.map(e => tag('topping-tag topping-extra', '+ ' + e)).join('');
       return `
-      <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.id : ''}">
+      <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.orderNumber : ''}">
         <td class="td-name">${nameCell(order, item)}</td>
         <td>${sizeCell}</td>
         <td>${paneHTML || '<span style="color:#ccc">—</span>'}</td>
@@ -440,7 +444,7 @@ function rowsForOrder(order) {
     }).join('');
 
     return `
-      <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.id : ''}">
+      <tr class="order-item-row${idx === 0 ? ' order-first-row' : ''}" id="${idx === 0 ? 'order-' + order.orderNumber : ''}">
         <td class="td-name">${nameCell(order, item)}</td>
         <td>${size ? `<span class="size-badge ${size.cls}">${size.label}</span>` : ''}</td>
         <td>${baseHTML}</td>
@@ -465,7 +469,7 @@ function rowsForOrder(order) {
       const first = idx === 0 && pokeItems.length === 0;   // con righe poke, allergie/azione coprono già queste
       const allergyCell = first
         ? `<td class="td-allergy" rowspan="${rowCount}">
-             <div style="margin-bottom:5px">${allergyNote}</div>
+             <div style="margin-bottom:5px">${escHtml(allergyNote)}</div>
            </td>
            <td class="order-action-cell" rowspan="${rowCount}">
              <strong style="font-size:0.88rem;color:#2e7d32;white-space:nowrap">Tot: € ${nonPokeTotal}</strong>
@@ -473,13 +477,13 @@ function rowsForOrder(order) {
            </td>`
         : '';
       return `
-        <tr class="other-row${first ? ' order-first-row' : ''}" id="${first ? 'order-' + order.id : ''}">
+        <tr class="other-row${first ? ' order-first-row' : ''}" id="${first ? 'order-' + order.orderNumber : ''}">
           <td class="td-name">${nameCell(order, item)}</td>
           <td><span class="size-badge" style="background:#f0f0f0;color:#555">${item.qty > 1 ? item.qty + '×' : ''}</span></td>
           <td colspan="5" style="font-size:0.88rem;font-weight:600;color:#333">${item.name}</td>
           <td style="text-align:right;white-space:nowrap;font-size:0.82rem;color:#555">
             <div>€ ${(item.price * (item.qty || 1)).toFixed(2).replace('.', ',')}</div>
-            ${copy ? '' : `<button class="refund-btn" onclick="refundItem('${order.id}', ${i}, this)">💸 Rimborsa${copies > 1 ? ` tutti (${copies})` : ''}</button>`}
+            ${copy || !unlocked ? '' : `<button class="refund-btn" onclick="refundItem('${order.id}', ${i}, this)">💸 Rimborsa${copies > 1 ? ` tutti (${copies})` : ''}</button>`}
           </td>
           <td class="td-chopsticks"><input type="checkbox" class="chopstick-check" ${wantsChopsticks ? 'checked' : ''}></td>
           ${allergyCell}
@@ -490,10 +494,43 @@ function rowsForOrder(order) {
   return itemRows + otherRow;
 }
 
+// Chiave cucina: senza, la pagina è in sola lettura
+function storedKey() {
+  try { return localStorage.getItem('kitchen_key') || ''; } catch (e) { return ''; }
+}
+
+const askKey = () => (prompt('Chiave cucina:') || '').trim();
+
+// Richiesta con chiave; se viene rifiutata la si richiede una sola volta
+async function api(url, options = {}) {
+  const send = key => fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${key}` } });
+  const res = await send(storedKey());
+  if (res.status !== 401) return res;
+  localStorage.removeItem('kitchen_key');
+  const key = askKey();
+  if (!key) return res;
+  const again = await send(key);
+  if (again.status !== 401) localStorage.setItem('kitchen_key', key);
+  return again;
+}
+
+function unlock() {
+  const key = askKey();
+  if (!key) return;
+  localStorage.setItem('kitchen_key', key);
+  loadOrders();
+}
+
 async function loadOrders() {
   try {
-    const res = await fetch('/api/orders');
+    let res = storedKey() ? await api('/api/orders') : null;
+    const unlocked = !!res && res.ok;
+    if (!unlocked) res = await fetch('/api/orders/public');
+    if (!res.ok) throw new Error('load failed');
     const orders = await res.json();
+    document.getElementById('btn-prepare-archive').hidden = !unlocked;
+    document.getElementById('btn-reject-all').hidden = !unlocked;
+    document.getElementById('btn-key').hidden = unlocked;
 
     const active = orders
       .filter(o => o.status !== 'done' && o.status !== 'rejected')
@@ -526,7 +563,7 @@ async function loadOrders() {
               </tr>
             </thead>
             <tbody>
-              ${visible.map(rowsForOrder).join('')}
+              ${visible.map(o => rowsForOrder(o, unlocked)).join('')}
             </tbody>
             <tfoot>
               <tr>
@@ -552,7 +589,8 @@ async function loadOrders() {
 }
 
 async function prepareOrArchiveAll() {
-  const res = await fetch('/api/orders');
+  const res = await api('/api/orders');
+  if (!res.ok) return loadOrders();
   const orders = await res.json();
   const active = orders.filter(o => o.status !== 'done' && o.status !== 'rejected');
   const pending = active.filter(o => o.status === 'pending' || o.status === 'received');
@@ -562,7 +600,7 @@ async function prepareOrArchiveAll() {
     // Fase 1: metti tutti in preparazione
     if (!confirm(`Metti in preparazione ${pending.length} ordine/i?`)) return;
     await Promise.all(pending.map(o =>
-      fetch(`/api/orders/${o.id}/status`, {
+      api(`/api/orders/${o.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'preparing' }),
@@ -572,7 +610,7 @@ async function prepareOrArchiveAll() {
     // Fase 2: archivia tutti
     if (!confirm(`Archivia ${preparing.length} ordine/i completati?`)) return;
     await Promise.all(preparing.map(o =>
-      fetch(`/api/orders/${o.id}/status`, {
+      api(`/api/orders/${o.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'done' }),
@@ -599,14 +637,15 @@ function updatePrepareArchiveBtn(orders) {
 }
 
 async function rejectAll() {
-  const res = await fetch('/api/orders');
+  const res = await api('/api/orders');
+  if (!res.ok) return loadOrders();
   const orders = await res.json();
   const pending = orders.filter(o => o.status === 'pending' || o.status === 'received');
   if (pending.length === 0) return alert('Nessun ordine da rifiutare.');
   if (!confirm(`Rifiuta ${pending.length} ordine/i in attesa?`)) return;
   const reason = prompt('Motivo del rifiuto (lascia vuoto per non specificare):') ?? '';
   await Promise.all(pending.map(o =>
-    fetch(`/api/orders/${o.id}/reject`, {
+    api(`/api/orders/${o.id}/reject`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reason: reason.trim() }),
@@ -619,7 +658,7 @@ async function refundItem(orderId, itemIndex, btn) {
   if (!confirm('Rimborsare questo articolo?')) return;
   btn.disabled = true;
   try {
-    const res = await fetch(`/api/orders/${orderId}/items/${itemIndex}/refund`, { method: 'PATCH' });
+    const res = await api(`/api/orders/${orderId}/items/${itemIndex}/refund`, { method: 'PATCH' });
     if (!res.ok) throw new Error('refund failed');
   } catch (e) {
     alert('Errore nel rimborso.');
@@ -633,7 +672,7 @@ async function markPaid(orderId, btn) {
   if (!confirm('Hai controllato il pagamento nell\'app?')) return;
   btn.disabled = true;
   try {
-    const res = await fetch(`/api/orders/${orderId}/paid`, { method: 'PATCH' });
+    const res = await api(`/api/orders/${orderId}/paid`, { method: 'PATCH' });
     if (!res.ok) throw new Error('mark paid failed');
   } catch (e) {
     alert('Errore nel salvataggio del pagamento.');
@@ -644,7 +683,7 @@ async function markPaid(orderId, btn) {
 }
 
 async function updateStatus(id, status) {
-  await fetch(`/api/orders/${id}/status`, {
+  await api(`/api/orders/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),

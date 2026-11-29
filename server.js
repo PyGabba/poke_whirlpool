@@ -10,6 +10,7 @@ const Customer  = require('./models/Customer');
 const menu      = require('./lib/menu');
 const { checkOrder } = require('./public/js/pricing');
 const axios = require('axios');
+const { requireKey } = require('./lib/auth');
 
 const url = `https://poke-whp.onrender.com/`; // Render URL
 const interval = 300000; // Interval in milliseconds (300 seconds)
@@ -46,6 +47,11 @@ app.use(session({
   store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
 }));
 
+const adminOnly = requireKey(process.env.ADMIN_KEY);
+if (!process.env.ADMIN_KEY) console.warn('⚠️  ADMIN_KEY not set — kitchen actions disabled.');
+
+const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
 // ── Mailer (Brevo HTTPS API — works on Render) ───────────────────────────────
 async function sendRejectionEmail({ to, orderNumber, reason, paymentMethod }) {
   if (!to) return;
@@ -64,7 +70,7 @@ async function sendRejectionEmail({ to, orderNumber, reason, paymentMethod }) {
     <div style="font-family:sans-serif;max-width:480px;margin:auto">
       <h2 style="color:#e8253a">❌ Ordine Rifiutato</h2>
       <p>Ci dispiace, il tuo ordine <strong>#${String(orderNumber).padStart(3,'0')}</strong> è stato rifiutato.</p>
-      ${reason ? `<p><strong>Motivo:</strong> ${reason}</p>` : ''}
+      ${reason ? `<p><strong>Motivo:</strong> ${escHtml(reason)}</p>` : ''}
       <div style="background:#fff8f8;border:1px solid #fdd;border-radius:8px;padding:12px;margin-top:16px">
         <strong>💸 Rimborso</strong><br>${refundNote}
       </div>
@@ -105,7 +111,7 @@ async function sendItemRefundEmail({ to, orderNumber, itemName, paymentMethod })
     <div style="font-family:sans-serif;max-width:480px;margin:auto">
       <h2 style="color:#e8253a">💸 Articolo rimborsato</h2>
       <p>Il seguente articolo del tuo ordine <strong>#${String(orderNumber).padStart(3,'0')}</strong> è stato rimborsato:</p>
-      <p><strong>${itemName}</strong></p>
+      <p><strong>${escHtml(itemName)}</strong></p>
       <div style="background:#fff8f8;border:1px solid #fdd;border-radius:8px;padding:12px;margin-top:16px">
         <strong>💸 Rimborso</strong><br>${refundNote}
       </div>
@@ -220,30 +226,40 @@ app.post('/api/orders', async (req, res) => {
   res.json({ success: true, order, realOrderCount });
 });
 
-app.get('/api/orders', (req, res) => {
+// Vista senza chiave: solo quello che serve per preparare. Elenco dei campi esplicito.
+app.get('/api/orders/public', (req, res) => {
+  res.json(orders.filter(o => o.status !== 'done' && o.status !== 'rejected').map(o => ({
+    orderNumber: o.orderNumber, customerName: o.customerName, total: o.total,
+    notes: o.notes, bacchette: o.bacchette, createdAt: o.createdAt,
+    items: o.items.map(({ id, name, qty, price, detail, person, refunded }) => ({ id, name, qty, price, detail, person, refunded })),
+  })));
+});
+
+app.get('/api/orders', adminOnly, (req, res) => {
   if (req.query.last === '1') {
     return res.json(orders.length ? [orders[orders.length - 1]] : []);
   }
   res.json(orders);
 });
 
-app.patch('/api/orders/:id/status', (req, res) => {
+app.patch('/api/orders/:id/status', adminOnly, (req, res) => {
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   order.status = req.body.status;
   res.json({ success: true, order });
 });
 
-app.patch('/api/orders/:id/paid', (req, res) => {
+app.patch('/api/orders/:id/paid', adminOnly, (req, res) => {
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   order.paid = true;
   res.json({ success: true, order });
 });
 
-app.patch('/api/orders/:id/reject', async (req, res) => {
+app.patch('/api/orders/:id/reject', adminOnly, async (req, res) => {
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.status === 'rejected') return res.json({ success: true, order });
   order.status = 'rejected';
   order.rejectionReason = req.body.reason || '';
   try {
@@ -265,7 +281,7 @@ app.patch('/api/orders/:id/reject', async (req, res) => {
   res.json({ success: true, order });
 });
 
-app.patch('/api/orders/:id/items/:index/refund', async (req, res) => {
+app.patch('/api/orders/:id/items/:index/refund', adminOnly, async (req, res) => {
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   const idx  = parseInt(req.params.index, 10);
