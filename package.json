@@ -4,7 +4,8 @@
   "description": "Poke Whirlpool ordering system",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "for t in test/*.test.js; do node $t || exit 1; done"
   },
   "dependencies": {
     "axios": "^1.13.6",
