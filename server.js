@@ -276,6 +276,7 @@ app.get('/api/orders/:id/status-check', (req, res) => {
   res.json({
     status:          order.status,
     paid:            order.paid,
+    total:           order.total,
     orderNumber:     order.orderNumber,
     rejectionReason: order.rejectionReason || '',
     paymentMethod:   order.paymentMethod   || '',

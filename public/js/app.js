@@ -514,6 +514,7 @@ function validateName() {
 
 function setupOrder() {
   setupWalletModal();
+  document.getElementById('payNowBtn').addEventListener('click', payNow);
   // Satispay
   document.getElementById('satispayBtn').addEventListener('click', () => startPayment('satispay'));
   document.getElementById('closeSatispay').addEventListener('click', closeSatispayModal);
@@ -1043,10 +1044,23 @@ function startRejectionPolling(orderId) {
   checkForRejection();
 }
 
-function showOrderState(text) {
-  const el = document.getElementById('orderState');
-  el.textContent = text;
-  el.hidden = !text;
+// payment = { method, total } finché l'ordine è in attesa: serve a "Paga ora"
+let _payAgain = null;
+
+function showOrderState(text, payment = null) {
+  document.getElementById('orderStateText').textContent = text;
+  document.getElementById('orderState').hidden = !text;
+  _payAgain = payment;
+  document.getElementById('payNowBtn').hidden = !payment;
+}
+
+// Riapre il pagamento dell'ordine già inviato, senza crearne un altro
+function payNow() {
+  if (!_payAgain) return;
+  const { method, total } = _payAgain;
+  const win = isMobileDevice() ? window.open('', '_blank') : null;
+  document.getElementById(method + 'State').textContent = 'Ordine già inviato. Se hai già pagato, non pagare di nuovo.';
+  (method === 'paypal' ? openPaypalModal : openSatispayModal)(win, total);
 }
 
 function resumeRejectionPolling() {
@@ -1081,6 +1095,8 @@ async function checkForRejection() {
     } else if (data.paid) {
       finishRejectionPolling();
       showOrderState('✅ Ordine confermato: è in cucina.');
+    } else if (['paypal', 'satispay'].includes(data.paymentMethod) && Number(data.total) > 0) {
+      showOrderState('⏳ Ordine in attesa di conferma', { method: data.paymentMethod, total: Number(data.total) });
     }
   } catch (e) { /* ignore network errors */ }
 }
