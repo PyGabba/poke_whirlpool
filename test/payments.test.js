@@ -36,8 +36,18 @@ for (const [shown, total] of [['1.234,50', '1234.50'], ['9.90', '9.90']]) {
   orders = [order('1', { total })];
   a.equal(make().add(note({ text: `Nicolò Rossi ti ha inviato €${shown}` }), orders).matched, '1', shown);
 }
-// i parser pubblicati non riconoscono nulla finché mancano gli esempi veri
-a.equal(createPayments().add(note(), [order('1')]).parsed, false);
+// formato Satispay vero (nome di fantasia)
+const real = (o) => note({ title: 'Hai ricevuto € 9,90', text: 'Nicolò Rossi ti ha inviato € 9,90', ...o });
+const shipped = (o) => createPayments({ now: () => t }).add(real(o), [order('1')]);
+for (const o of [{}, { text: 'Nicolò Rossi ti ha inviato € 9,90 (pranzo)' }, { text: 'Nicolò Rossi ti ha inviato €\u00a09,90.' },
+  { text: 'Nicolò Rossi ti ha inviato € 9,90\n"poke"' }]) a.equal(shipped(o).matched, '1', JSON.stringify(o));
+for (const o of [
+  { title: 'Hai inviato € 9,90' },                                  // non è denaro ricevuto
+  { text: 'Nicolò Rossi ti ha inviato € 9,901' },                   // importo diverso dal titolo
+  { text: 'Nicolò Rossi ti ha inviato € 9,90,50' },
+  { title: 'Hai ricevuto € 0,01', text: 'Altro Nome ti ha inviato € 0,01 "\nNicolò Rossi ti ha inviato € 9,90' }, // nota falsificata
+]) a.equal(shipped(o).matched, null, JSON.stringify(o));
+a.equal(createPayments().add(note({ method: 'paypal' }), []).parsed, false);   // PayPal: manca ancora l'esempio
 // ordine già deciso a mano prima che arrivi la notifica: quel pagamento non vale per un altro
 for (const decided of [{ paid: true }, { status: 'rejected' }]) {
   p = make(); orders = [order('1', decided)];
