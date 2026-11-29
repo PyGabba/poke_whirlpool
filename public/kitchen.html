@@ -35,7 +35,6 @@
     }
     .bulk-btn:hover { opacity: 0.8; }
     .bulk-prepare { background: #fff3e0; color: #e65100; }
-    .bulk-reject  { background: #fde8e8; color: #c62828; }
     .bulk-archive { background: #f0f0f0; color: #555; }
     .auto-label { font-size: 0.8rem; color: #aaa; display: flex; align-items: center; gap: 5px; cursor: pointer; }
     #last-update { font-size: 0.75rem; color: #888; }
@@ -161,8 +160,6 @@
       background: #fde8e8; color: #c62828; transition: opacity 0.15s;
     }
     .pill-unpaid { background: #fde8e8; color: #c62828; border: 1px solid #c62828; }
-    .paid-btn { background: #2e7d32; color: white; border: none; border-radius: 50px; padding: 5px 14px; font-weight: 600; cursor: pointer; }
-    .paid-btn:disabled { opacity: 0.5; cursor: default; }
     .refund-btn:hover { opacity: 0.8; }
     .refund-btn:disabled { background: #f0f0f0; color: #888; cursor: default; opacity: 1; }
     .refund-btn-sm {
@@ -187,7 +184,6 @@
   <h1>Poke <span>Garden</span> <small style="font-family:'DM Sans',sans-serif;font-size:0.7rem;font-weight:400;color:#aaa;margin-left:6px">cucina</small></h1>
   <div class="header-right">
     <button class="bulk-btn bulk-prepare" id="btn-prepare-archive" hidden onclick="prepareOrArchiveAll()">🔥 Prepara tutti</button>
-    <button class="bulk-btn bulk-reject" id="btn-reject-all" hidden onclick="rejectAll()">❌ Rifiuta tutti</button>
     <label class="auto-label">
       <input type="checkbox" id="auto-refresh" checked onchange="toggleAuto()" />
       Auto 15s
@@ -301,8 +297,7 @@ function rowsForOrder(order, unlocked) {
   const payApp = { paypal: 'PayPal', satispay: 'Satispay' }[order.paymentMethod] || '';
   actionBtn += order.paid
     ? `<span class="status-pill pill-ready">💶 Pagato</span>`
-    : `<span class="status-pill pill-unpaid">❓ Da verificare ${payApp}</span>
-       <button class="paid-btn" onclick="markPaid('${order.id}', this)">Pagato</button>`;
+    : `<span class="status-pill pill-unpaid">❓ Da verificare ${payApp}</span>`;
   if (!unlocked) actionBtn = '';
 
   // Refunded items are dropped from the kitchen view entirely — their row is removed.
@@ -529,7 +524,6 @@ async function loadOrders() {
     if (!res.ok) throw new Error('load failed');
     const orders = await res.json();
     document.getElementById('btn-prepare-archive').hidden = !unlocked;
-    document.getElementById('btn-reject-all').hidden = !unlocked;
     document.getElementById('btn-key').hidden = unlocked;
 
     const active = orders
@@ -636,24 +630,6 @@ function updatePrepareArchiveBtn(orders) {
   }
 }
 
-async function rejectAll() {
-  const res = await api('/api/orders');
-  if (!res.ok) return loadOrders();
-  const orders = await res.json();
-  const pending = orders.filter(o => o.status === 'pending' || o.status === 'received');
-  if (pending.length === 0) return alert('Nessun ordine da rifiutare.');
-  if (!confirm(`Rifiuta ${pending.length} ordine/i in attesa?`)) return;
-  const reason = prompt('Motivo del rifiuto (lascia vuoto per non specificare):') ?? '';
-  await Promise.all(pending.map(o =>
-    api(`/api/orders/${o.id}/reject`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason: reason.trim() }),
-    })
-  ));
-  loadOrders();
-}
-
 async function refundItem(orderId, itemIndex, btn) {
   if (!confirm('Rimborsare questo articolo?')) return;
   btn.disabled = true;
@@ -662,20 +638,6 @@ async function refundItem(orderId, itemIndex, btn) {
     if (!res.ok) throw new Error('refund failed');
   } catch (e) {
     alert('Errore nel rimborso.');
-    btn.disabled = false;
-    return;
-  }
-  loadOrders();
-}
-
-async function markPaid(orderId, btn) {
-  if (!confirm('Hai controllato il pagamento nell\'app?')) return;
-  btn.disabled = true;
-  try {
-    const res = await api(`/api/orders/${orderId}/paid`, { method: 'PATCH' });
-    if (!res.ok) throw new Error('mark paid failed');
-  } catch (e) {
-    alert('Errore nel salvataggio del pagamento.');
     btn.disabled = false;
     return;
   }

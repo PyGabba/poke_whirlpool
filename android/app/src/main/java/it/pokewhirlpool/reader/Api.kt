@@ -16,6 +16,9 @@ object Api {
     fun prefs(context: Context) = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
     fun url(context: Context) = prefs(context).getString("url", DEFAULT_URL)!!.trim().trimEnd('/')
     fun key(context: Context) = prefs(context).getString("key", "")!!.trim()
+    // "Ferma servizio": resta fermo finché non lo si riavvia a mano
+    fun stopped(context: Context) = prefs(context).getBoolean("stopped", false)
+    fun setStopped(context: Context, value: Boolean) = prefs(context).edit().putBoolean("stopped", value).apply()
 
     /** Restituisce codice HTTP e corpo. Solo HTTPS: la chiave non viaggia mai in chiaro. */
     private fun call(context: Context, method: String, path: String, body: JSONObject? = null): Pair<Int, String> {

@@ -54,4 +54,8 @@ html = rows({ ...order([
   { id: 'burger-1', name: 'Hamburger', price: 2, qty: 1, detail: 'Pane: <b> · Menù: <b>' },
 ]), notes: '<b>allergia' });
 a(!html.includes('<b>') && html.includes('&lt;b&gt;'));
+// accettare e rifiutare si fa solo da Poke Reader
+a(!rows(order([poke('Anna')])).includes('markPaid'));
+a(rows(order([poke('Anna')])).includes('refundItem'));
+a(!/rejectAll|markPaid|\/paid|\/reject/.test(h));
 console.log('kitchen names ok');

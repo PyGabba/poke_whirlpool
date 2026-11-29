@@ -15,6 +15,7 @@ class PaymentListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val method = methods[sbn.packageName] ?: return
+        if (Api.stopped(applicationContext)) return
         val notification = sbn.notification
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = notification.extras

@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 class OrderService : Service() {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private lateinit var notifications: NotificationManager
+    private val lock = Any()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -38,12 +39,18 @@ class OrderService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Api.stopped(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val id = intent?.getStringExtra(EXTRA_ID)
         if (intent?.action == ACCEPT && id != null) worker.execute {
             try {
                 Api.accept(this, id)
             } catch (e: Exception) {
-                notifications.notify(STATUS_ID, status("Accettazione non riuscita: ${e.message}"))
+                synchronized(lock) {
+                    if (!Api.stopped(this)) notifications.notify(STATUS_ID, status("Accettazione non riuscita: ${e.message}"))
+                }
                 forget(id)   // la notifica dell'ordine torna con i suoi pulsanti
             }
             poll()
@@ -53,6 +60,10 @@ class OrderService : Service() {
 
     override fun onDestroy() {
         worker.shutdownNow()
+        if (Api.stopped(this)) synchronized(lock) {
+            notifications.cancelAll()
+            shown().edit().clear().apply()   // al riavvio gli ordini da verificare avvisano di nuovo
+        }
         super.onDestroy()
     }
 
@@ -63,14 +74,18 @@ class OrderService : Service() {
     }
 
     private fun poll() {
+        if (Api.stopped(this)) return
         // Un errore non deve fermare il ciclo, né l'invio dei pagamenti bloccare la lettura ordini
         val sendError = runCatching { Api.flush(this) }.exceptionOrNull()
-        try {
-            update(Api.orders(this))
-            notifications.notify(STATUS_ID, status(
-                if (sendError == null) "In ascolto degli ordini" else "Pagamenti in attesa di invio"))
-        } catch (e: Exception) {
-            notifications.notify(STATUS_ID, status("Non collegato: ${e.message}"))
+        val orders = runCatching { Api.orders(this) }
+        // Fermato durante la richiesta: nessuna notifica deve ricomparire
+        synchronized(lock) {
+            if (Api.stopped(this)) return
+            orders.onSuccess {
+                update(it)
+                notifications.notify(STATUS_ID, status(
+                    if (sendError == null) "In ascolto degli ordini" else "Pagamenti in attesa di invio"))
+            }.onFailure { notifications.notify(STATUS_ID, status("Non collegato: ${it.message}")) }
         }
     }
 

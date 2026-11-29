@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var list: LinearLayout
+    private lateinit var toggle: Button
     private var pendingReject: String? = null
     private val refresher = object : Runnable {
         override fun run() {
@@ -47,9 +48,12 @@ class MainActivity : Activity() {
                 .putString("url", url.text.toString().trim())
                 .putString("key", key.text.toString().trim())
                 .apply()
-            startForegroundService(Intent(this, OrderService::class.java))
-            load()
+            start()
         }
+        toggle = button(root, "") {
+            if (Api.stopped(this)) start() else confirmStop()
+        }
+        label()
         button(root, "Consenti lettura notifiche") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
@@ -65,7 +69,7 @@ class MainActivity : Activity() {
             addView(root)
         })
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        if (Api.key(this).isNotEmpty()) startForegroundService(Intent(this, OrderService::class.java))
+        if (Api.key(this).isNotEmpty() && !Api.stopped(this)) startForegroundService(Intent(this, OrderService::class.java))
         pendingReject = intent.getStringExtra(OrderService.EXTRA_ID)
     }
 
@@ -98,11 +102,38 @@ class MainActivity : Activity() {
         return input
     }
 
-    private fun button(parent: LinearLayout, label: String, action: () -> Unit) {
-        parent.addView(Button(this).apply {
+    private fun button(parent: LinearLayout, label: String, action: () -> Unit): Button {
+        val button = Button(this).apply {
             text = label
             setOnClickListener { action() }
-        })
+        }
+        parent.addView(button)
+        return button
+    }
+
+    private fun label() {
+        toggle.text = if (Api.stopped(this)) "Avvia servizio" else "Ferma servizio"
+    }
+
+    private fun start() {
+        Api.setStopped(this, false)
+        startForegroundService(Intent(this, OrderService::class.java))
+        label()
+        load()
+    }
+
+    private fun confirmStop() {
+        AlertDialog.Builder(this)
+            .setTitle("Fermare il servizio?")
+            .setMessage("Niente avvisi, lettura dei pagamenti né accettazione automatica finché non lo riavvii.")
+            .setPositiveButton("Ferma") { _, _ ->
+                Api.setStopped(this, true)
+                stopService(Intent(this, OrderService::class.java))
+                label()
+                load()
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
     }
 
     private fun listening(): Boolean {
@@ -111,6 +142,11 @@ class MainActivity : Activity() {
     }
 
     private fun load() {
+        if (Api.stopped(this)) {
+            status.text = "Servizio fermo."
+            list.removeAllViews()
+            return
+        }
         if (Api.key(this).isEmpty()) {
             status.text = "Inserisci la chiave e salva."
             return
@@ -122,6 +158,7 @@ class MainActivity : Activity() {
     }
 
     private fun show(result: Result<List<JSONObject>>) {
+        if (Api.stopped(this)) return
         val access = if (listening()) "" else "⚠️ Lettura notifiche non consentita.\n"
         val orders = result.getOrElse {
             status.text = "${access}Non collegato: ${it.message}"

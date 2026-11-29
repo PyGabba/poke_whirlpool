@@ -65,7 +65,7 @@ Orders appear in the kitchen immediately, marked "Da verificare", as today.
 - New environment variable `ADMIN_KEY`, sent as `Authorization: Bearer <key>`. If it is not set, protected routes refuse every request.
 - Protected: `GET /api/orders` and the `status`, `paid`, `reject` and `refund` routes, plus the new notification route. Without this, anyone could accept their own order.
 - `/kitchen` stays usable without the key, as a view-only list of active orders: names (including who each dish is for), dishes with ingredients, amounts in €, notes and chopsticks. It reads these from a new open route, `GET /api/orders/public`, which sends nothing else. Notes stay visible because they carry allergies, so anything typed there is public.
-- With the key, the kitchen page also shows payment method, payment and preparation status, and all actions (paid, reject, refund, prepare, archive). A "Chiave cucina" button asks for the key, which is stored on that device. The page never prompts on its own, except after a stored key is refused.
+- With the key, the kitchen page also shows payment method, payment and preparation status, and the refund, prepare and archive actions. Accepting and rejecting orders is done only in the app (changed 2026-11-29 after the first test). A "Chiave cucina" button asks for the key, which is stored on that device. The page never prompts on its own, except after a stored key is refused.
 - `status-check`, order creation, the menu and the customer routes stay open.
 - Customer strings shown in the kitchen (item name, detail, notes, payer name) are escaped, because an injected script could steal the key.
 
@@ -85,6 +85,7 @@ Orders appear in the kitchen immediately, marked "Da verificare", as today.
 - Failed sends are saved and retried.
 - A foreground service asks the server for orders every 10 seconds.
 - A new order raises a notification. An unpaid one has "Accetta" and "Rifiuta" actions; an automatically accepted one says so.
+- "Ferma servizio" stops alerts, payment reading and forwarding until started again.
 - One screen: server address (default is the production URL), key, buttons for notification access and battery exemption, and the list of unpaid orders with accept and dismiss.
 
 ## Build
