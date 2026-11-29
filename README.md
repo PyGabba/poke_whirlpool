@@ -28,7 +28,7 @@ Customers browse the full menu, build custom poke bowls, and pay via PayPal or S
 - **Returning Customer Recognition** — Last order and saved favourites loaded by name for one-tap re-ordering.
 - **Cart Drawer** — Live item list with running total before checkout.
 - **Payment via QR Code** — PayPal Me and Satispay QR codes generated dynamically from the cart total. 30-second delay prevents accidental submission.
-- **Order Status Polling** — Client polls every 10 s; rejection surfaces an in-app modal with refund details and triggers an automated email.
+- **Order Status Polling** — Client polls every 10 s; rejection surfaces an in-app modal with refund details.
 
 ### Kitchen Dashboard (`/kitchen`)
 - **Live Order Table** — Active orders with name, bowl composition, allergen notes, chopstick flag, per-item price, and per-order total.
@@ -47,7 +47,6 @@ Customers browse the full menu, build custom poke bowls, and pay via PayPal or S
 | Database | MongoDB + Mongoose |
 | Sessions | connect-mongo (MongoDB-backed) |
 | Frontend | Vanilla HTML / CSS / JS |
-| Email | Brevo SMTP API |
 | Payments | PayPal Me · Satispay deep link + QR |
 
 ---
@@ -77,10 +76,6 @@ MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?appName=<app>
 
 # Recommended
 SESSION_SECRET=replace_with_a_long_random_string
-
-# Optional – enables rejection emails to customers
-BREVO_API_KEY=your_brevo_api_key
-BREVO_FROM=noreply@yourdomain.com
 
 # Optional – defaults to 3000
 PORT=3000
@@ -121,7 +116,7 @@ App available at **http://localhost:3000**.
 | `POST` | `/api/orders` | Place a new order |
 | `GET` | `/api/orders` | List all orders |
 | `PATCH` | `/api/orders/:id/status` | Update order status |
-| `PATCH` | `/api/orders/:id/reject` | Reject an order (triggers email) |
+| `PATCH` | `/api/orders/:id/reject` | Reject an order |
 | `GET` | `/api/orders/:id/status-check` | Poll order status |
 | `GET` | `/api/customer/:name` | Fetch order history and favourites |
 | `POST` | `/api/customer/:name/favourites` | Save a favourite item |

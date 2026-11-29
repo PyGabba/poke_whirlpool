@@ -16,7 +16,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupCustomerCode();
   setupNames();
   setupOrder();
-  setupEmailMemory();
 });
 
 async function loadMenu() {
@@ -457,7 +456,6 @@ async function submitOrder(paymentMethod) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       customerName:  document.getElementById('customerName').value,
-      customerEmail: document.getElementById('customerEmail').value.trim() || null,
       items:        splitByPerson(cart, mainName()),
       total:       total.toFixed(2),
       notes:        document.getElementById('orderNotes').value,
@@ -487,7 +485,6 @@ function clearSentOrder() {
   cart = [];
   document.querySelectorAll('.qty-val').forEach(el => el.textContent = '0');
   updateCartUI();
-  document.getElementById('customerEmail').value = '';
   document.getElementById('orderNotes').value    = '';
   document.getElementById('bacchette').checked   = false;
   useMainName();
@@ -1013,24 +1010,6 @@ function addFavouriteToCart(itemId, name, price) {
   tick();
   setInterval(tick, 1000);
 })();
-
-// ===== EMAIL MEMORY ===========================================================
-
-function setupEmailMemory() {
-  const emailInput = document.getElementById('customerEmail');
-  if (!emailInput) return;
-
-  // Restore saved email
-  const saved = localStorage.getItem('poke_customer_email');
-  if (saved) emailInput.value = saved;
-
-  // Save on every change
-  emailInput.addEventListener('input', () => {
-    const val = emailInput.value.trim();
-    if (val) localStorage.setItem('poke_customer_email', val);
-    else     localStorage.removeItem('poke_customer_email');
-  });
-}
 
 // ===== REJECTION POLLING ======================================================
 

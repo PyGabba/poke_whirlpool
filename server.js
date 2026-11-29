@@ -4,7 +4,6 @@ const session   = require('express-session');
 const { v4: uuidv4 } = require('uuid');
 const path      = require('path');
 const mongoose  = require('mongoose');
-const nodemailer = require('nodemailer');
 const MongoStore = require('connect-mongo');
 const Customer  = require('./models/Customer');
 const menu      = require('./lib/menu');
@@ -51,50 +50,6 @@ app.use(session({
 const adminOnly = requireKey(process.env.ADMIN_KEY);
 if (!process.env.ADMIN_KEY) console.warn('⚠️  ADMIN_KEY not set — kitchen actions disabled.');
 
-const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-
-// ── Mailer (Brevo HTTPS API — works on Render) ───────────────────────────────
-async function sendItemRefundEmail({ to, orderNumber, itemName, paymentMethod }) {
-  if (!to) return;
-  if (!process.env.BREVO_API_KEY) {
-    console.warn('⚠️  BREVO_API_KEY not set — refund emails disabled.');
-    return;
-  }
-
-  const refundNote = paymentMethod === 'paypal'
-    ? 'Il rimborso verrà accreditato automaticamente sul tuo PayPal entro 24 ore.'
-    : paymentMethod === 'satispay'
-    ? 'Il rimborso verrà accreditato automaticamente sul tuo Satispay entro 24 ore.'
-    : 'Contattaci per il rimborso.';
-
-  const html = `
-    <div style="font-family:sans-serif;max-width:480px;margin:auto">
-      <h2 style="color:#e8253a">💸 Articolo rimborsato</h2>
-      <p>Il seguente articolo del tuo ordine <strong>#${String(orderNumber).padStart(3,'0')}</strong> è stato rimborsato:</p>
-      <p><strong>${escHtml(itemName)}</strong></p>
-      <div style="background:#fff8f8;border:1px solid #fdd;border-radius:8px;padding:12px;margin-top:16px">
-        <strong>💸 Rimborso</strong><br>${refundNote}
-      </div>
-      <p style="margin-top:20px;color:#888;font-size:0.85rem">Per assistenza rispondi a questa email.</p>
-    </div>`;
-
-  await axios.post(
-    'https://api.brevo.com/v3/smtp/email',
-    {
-      sender:      { name: 'Poke Whirlpool', email: process.env.BREVO_FROM },
-      to:          [{ email: to }],
-      subject:     `Rimborso per un articolo dell'ordine #${String(orderNumber).padStart(3,'0')}`,
-      htmlContent: html,
-    },
-    {
-      headers: {
-        'api-key':      process.env.BREVO_API_KEY,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-}
-
 // ── In-memory orders (same as before) ────────────────────────────────────────
 const orders = [];
 const payments = createPayments();
@@ -122,12 +77,12 @@ function countRealOrdersInMemory(customer) {
 }
 
 const optionalText = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
-const badTexts = ({ customerName, notes, payerName, customerEmail }) => !optionalText(customerName, 100)
-  || !optionalText(notes, 500) || !optionalText(payerName, 60) || !optionalText(customerEmail, 200);
-const BAD_TEXTS = 'Dati dell\'ordine non validi: nome, email o note troppo lunghi.';
+const badTexts = ({ customerName, notes, payerName }) => !optionalText(customerName, 100)
+  || !optionalText(notes, 500) || !optionalText(payerName, 60);
+const BAD_TEXTS = 'Dati dell\'ordine non validi: nome o note troppo lunghi.';
 
 app.post('/api/orders', async (req, res) => {
-  const { customerName, items, total, notes, bacchette, customerEmail, paymentMethod, payerName } = req.body;
+  const { customerName, items, total, notes, bacchette, paymentMethod, payerName } = req.body;
   const customer = typeof customerName === 'string' ? customerName.trim() : '';
   if (badTexts(req.body)) return res.status(400).json({ error: BAD_TEXTS });
   if (!customer || !['paypal', 'satispay'].includes(paymentMethod)) {
@@ -140,7 +95,6 @@ app.post('/api/orders', async (req, res) => {
     id:            uuidv4(),
     orderNumber:   orders.length + 1,
     customerName:  customer,
-    customerEmail: customerEmail || null,
     paymentMethod,
     payerName:     (payerName || '').trim(),
     tableNumber:   '-',
@@ -253,18 +207,6 @@ app.patch('/api/orders/:id/items/:index/refund', adminOnly, async (req, res) => 
     );
   } catch (e) {
     console.error('Failed to mark history item refunded:', e.message);
-  }
-
-  try {
-    await sendItemRefundEmail({
-      to:            order.customerEmail,
-      orderNumber:   order.orderNumber,
-      itemName:      item.name,
-      paymentMethod: order.paymentMethod,
-    });
-    console.log(`📧  Refund email sent to ${order.customerEmail} for item "${item.name}"`);
-  } catch (e) {
-    console.error('Refund email send error:', e.message);
   }
 
   res.json({ success: true, order });
