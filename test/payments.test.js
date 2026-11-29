@@ -47,7 +47,20 @@ for (const o of [
   { text: 'Nicolò Rossi ti ha inviato € 9,90,50' },
   { title: 'Hai ricevuto € 0,01', text: 'Altro Nome ti ha inviato € 0,01 "\nNicolò Rossi ti ha inviato € 9,90' }, // nota falsificata
 ]) a.equal(shipped(o).matched, null, JSON.stringify(o));
-a.equal(createPayments().add(note({ method: 'paypal' }), []).parsed, false);   // PayPal: manca ancora l'esempio
+// formato PayPal vero (nome di fantasia): la frase può stare nel titolo o nel testo
+const sent = 'Nicolò Rossi ti ha inviato 9,90 € EUR.';
+const tap = 'Tocca per visualizzare i dettagli della transazione.';
+const paypal = (title, text) => createPayments({ now: () => t })
+  .add(note({ method: 'paypal', title, text }), [order('1', { paymentMethod: 'paypal' })]).matched;
+for (const [title, text] of [[sent, tap], ['PayPal', `${sent}\n${tap}`], ['PayPal', `${sent} ${tap}`],
+  ['Nicolò Rossi ti ha inviato 9,90\u00a0€\u00a0EUR.', tap]]) a.equal(paypal(title, text), '1', title + text);
+for (const [title, text] of [
+  ['Nicolò Rossi ti ha richiesto 9,90 € EUR.', tap],
+  ['Hai inviato 9,90 € EUR.', tap],
+  ['Nicolò Rossi ti ha inviato 19,90 € EUR.', tap],
+  ['Nicolò Rossi ti ha inviato 9,90 $ USD.', tap],
+  [sent, 'Offerta per te'],
+]) a.equal(paypal(title, text), null, title);
 // ordine già deciso a mano prima che arrivi la notifica: quel pagamento non vale per un altro
 for (const decided of [{ paid: true }, { status: 'rejected' }]) {
   p = make(); orders = [order('1', decided)];
