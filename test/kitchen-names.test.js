@@ -9,10 +9,9 @@ const poke  = person => ({ id: 'pt1', name: 'Pokai', price: 9.9, qty: 1, person 
 const other = person => ({ id: 'a1', name: 'Involtino', price: 2, qty: 1, person });
 
 let html = rows(order([poke('Anna'), poke('Gabri')]));
-a(html.includes('Anna') && html.includes('ordine di Gabri'));
-a.equal(html.split('ordine di').length, 2);
+a(html.includes('Anna') && !html.includes('ordine di'));
 html = rows(order([other('Luca')]));
-a(html.includes('Luca') && html.includes('ordine di Gabri'));
+a(html.includes('Luca') && !html.includes('ordine di') && !html.includes('Gabri'));
 html = rows(order([poke('Anna'), other('Luca')]));
 // ogni piatto, anche non poke in un ordine misto, ha la sua cella Nome
 const names = h => [...h.matchAll(/<td class="td-name">([^<]*)/g)].map(m => m[1]);

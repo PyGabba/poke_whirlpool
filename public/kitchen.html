@@ -266,12 +266,10 @@ function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
-// Per chi è il piatto; sotto, di chi è l'ordine se è un'altra persona
+// Solo il nome di chi mangia il piatto
 function nameCell(order, item) {
-  const payer = order.customerName && order.customerName !== 'Cliente' ? order.customerName : '';
-  const who = item.person || payer;
-  const owner = payer && who !== payer ? `<div style="font-size:0.72rem;font-weight:400;color:#777">ordine di ${escHtml(payer)}</div>` : '';
-  return (escHtml(who) || '—') + escHtml(item.nameSuffix) + owner;
+  const who = item.person || (order.customerName !== 'Cliente' ? order.customerName : '');
+  return (escHtml(who) || '—') + escHtml(item.nameSuffix);
 }
 
 function rowsForOrder(order, unlocked) {
