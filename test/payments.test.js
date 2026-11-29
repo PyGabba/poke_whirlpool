@@ -38,4 +38,21 @@ for (const [shown, total] of [['1.234,50', '1234.50'], ['9.90', '9.90']]) {
 }
 // i parser pubblicati non riconoscono nulla finché mancano gli esempi veri
 a.equal(createPayments().add(note(), [order('1')]).parsed, false);
+// ordine già deciso a mano prima che arrivi la notifica: quel pagamento non vale per un altro
+for (const decided of [{ paid: true }, { status: 'rejected' }]) {
+  p = make(); orders = [order('1', decided)];
+  p.add(note(), orders);
+  orders.push(order('2')); p.settle(orders);
+  a.equal(orders[1].paid, false, JSON.stringify(decided));
+}
+// la stessa notifica ricreata dall'app (orario e testo diversi) è un solo pagamento
+p = make(); orders = [order('1')];
+p.add(note(), orders);
+t += 1000;
+p.add(note({ text: 'Nicolò Rossi ti ha inviato € 9,90 adesso', postedAt: t }), orders);
+orders.push(order('2')); p.settle(orders);
+a.equal(orders[1].paid, false);
+// un secondo pagamento vero (altra notifica) vale per il secondo ordine
+p.add(note({ key: 'k2', postedAt: t }), orders);
+a.equal(orders[1].paid, true);
 console.log('payments ok');

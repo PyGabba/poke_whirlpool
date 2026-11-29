@@ -32,4 +32,7 @@ const clean = checkOrder(menu, [item({ id: 'a1', name: 'Involtino primavera', pr
 a.equal(clean.items[0].refunded, undefined);
 a.equal(clean.items[0].detail, '');
 a.equal(checkOrder(menu, [item({ id: 'a1', name: 'Involtino primavera', price: 2, person: 'x'.repeat(60) })], '2.00').items[0].person.length, 40);
+const { isItemId } = require('../public/js/pricing.js');
+for (const id of ['a1', 'pp1-piastra', 'sp1-cd1', 'custom-poke-1700000000000']) a.equal(isItemId(id), true, id);
+for (const id of ['a1-"><img src=x>', "a1-'", '', 'a'.repeat(61), undefined, ['a1']]) a.equal(isItemId(id), false, String(id));
 console.log('pricing ok');

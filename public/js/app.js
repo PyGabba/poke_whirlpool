@@ -314,6 +314,7 @@ function currentItem(item) {
     if (!d.Pane || !d.Proteina) return null;
     return { ...fresh, price: calcBurgerPrice({ pane: d.Pane, proteina: d.Proteina, extra: d.Extra || [], menu: !!d['Menù'] }) };
   }
+  if (!isItemId(id)) return null;
   const found = [menu.antipasti, menu.contorni, menu.primiPiatti, menu.secondiPiatti, menu.pokeTradizonali]
     .flat().find(m => m.id === id.split('-')[0]);
   // il nome deve coincidere: un id può passare a un altro piatto quando il menù cambia
@@ -359,7 +360,7 @@ function updateCartUI() {
       </div>
       ${item.detail ? `<p class="cart-item-detail">${escHtml(item.detail)}</p>` : ''}
       ${portionSelects(item)}
-      <div class="cart-item-actions"><button class="remove-btn" onclick="removeFromCart('${item.id}')">✕ Rimuovi</button></div>
+      <div class="cart-item-actions"><button class="remove-btn" data-id="${escHtml(item.id)}" onclick="removeFromCart(this.dataset.id)">✕ Rimuovi</button></div>
     </div>
   `).join('');
 }
@@ -436,7 +437,14 @@ async function startPayment(method) {
     const res = await fetch('/api/orders/check', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ items: splitByPerson(cart, mainName()), total: total.toFixed(2) }),
+      body:    JSON.stringify({
+        items:         splitByPerson(cart, mainName()),
+        total:         total.toFixed(2),
+        customerName:  document.getElementById('customerName').value,
+        customerEmail: document.getElementById('customerEmail').value.trim() || null,
+        notes:         document.getElementById('orderNotes').value,
+        payerName:     orderWallet(method),
+      }),
     });
     if (!res.ok) throw new Error((await res.json()).error);
     (method === 'paypal' ? openPaypalModal : openSatispayModal)(win);
@@ -819,7 +827,7 @@ function renderHistoryPanel(history, panel) {
           <span class="history-order-meta">Ordine #${order.orderNumber} · ${dateStr} ${timeStr}</span>
           <span class="history-order-total">€ ${parseFloat(order.total).toFixed(2).replace('.', ',')}</span>
         </div>
-        <p class="history-order-items">${itemsSummary}</p>
+        <p class="history-order-items">${escHtml(itemsSummary)}</p>
         <button class="history-reorder-btn" onclick="reorder(${idx})">↩ Riordina</button>
       </div>
     `;

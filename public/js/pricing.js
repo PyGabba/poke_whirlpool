@@ -89,6 +89,9 @@ function expectedItem(menu, item) {
   return null;
 }
 
+// Gli id finiscono nella pagina: solo lettere, cifre e trattini
+const isItemId = id => typeof id === 'string' && id.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/i.test(id);
+
 const toCents = value => Math.round(Number(value) * 100);
 
 function checkOrder(menu, items, total) {
@@ -112,4 +115,4 @@ function checkOrder(menu, items, total) {
   return { ok: true, items: clean, total: (cents / 100).toFixed(2) };
 }
 
-if (typeof module !== 'undefined') module.exports = { BURGER_LIMITS, pokePrice, burgerPrice, checkOrder };
+if (typeof module !== 'undefined') module.exports = { BURGER_LIMITS, pokePrice, burgerPrice, checkOrder, isItemId };

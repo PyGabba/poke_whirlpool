@@ -8,7 +8,7 @@ const nodemailer = require('nodemailer');
 const MongoStore = require('connect-mongo');
 const Customer  = require('./models/Customer');
 const menu      = require('./lib/menu');
-const { checkOrder } = require('./public/js/pricing');
+const { checkOrder, isItemId } = require('./public/js/pricing');
 const axios = require('axios');
 const { requireKey } = require('./lib/auth');
 const { createPayments } = require('./lib/payments');
@@ -162,20 +162,24 @@ function countRealOrdersInMemory(customer) {
   return orders.filter(o => o.customerName === customer && o.status !== 'rejected' && (o.items || []).some(i => !i.refunded)).length;
 }
 
-// Controllo dei prezzi prima che il cliente paghi
+const optionalText = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
+const badTexts = ({ customerName, notes, payerName, customerEmail }) => !optionalText(customerName, 100)
+  || !optionalText(notes, 500) || !optionalText(payerName, 60) || !optionalText(customerEmail, 200);
+const BAD_TEXTS = 'Dati dell\'ordine non validi: nome, email o note troppo lunghi.';
+
+// Controllo dell'ordine prima che il cliente paghi: tutto ciò che può farlo rifiutare dopo
 app.post('/api/orders/check', (req, res) => {
+  if (badTexts(req.body)) return res.status(400).json({ error: BAD_TEXTS });
   const result = checkOrder(menu, req.body.items, req.body.total);
   if (!result.ok) return res.status(400).json({ error: result.error });
   res.json({ success: true });
 });
 
-const optionalText = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
-
 app.post('/api/orders', async (req, res) => {
   const { customerName, items, total, notes, bacchette, customerEmail, paymentMethod, payerName } = req.body;
   const customer = typeof customerName === 'string' ? customerName.trim() : '';
-  if (!customer || customer.length > 100 || !optionalText(notes, 500) || !optionalText(payerName, 60)
-      || !optionalText(customerEmail, 200) || !['paypal', 'satispay'].includes(paymentMethod)) {
+  if (badTexts(req.body)) return res.status(400).json({ error: BAD_TEXTS });
+  if (!customer || !['paypal', 'satispay'].includes(paymentMethod)) {
     return res.status(400).json({ error: 'Dati dell\'ordine non validi.' });
   }
   const checked = checkOrder(menu, items, total);
@@ -373,7 +377,7 @@ app.get('/api/customer/:name', async (req, res) => {
 app.post('/api/customer/:name/favourites', async (req, res) => {
   const customer = req.params.name.trim();
   const { itemId, name: itemName, category = '', price = 0, detail = '', config = null } = req.body;
-  if (!itemId || !itemName) {
+  if (!isItemId(itemId) || !itemName) {
     return res.status(400).json({ error: 'itemId and name are required' });
   }
   try {
