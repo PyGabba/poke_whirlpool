@@ -288,6 +288,9 @@ function addToCart(item) {
 }
 
 function removeFromCart(id) {
+  // una composizione su misura non si recupera: si chiede conferma
+  const item = cart.find(c => c.id === id);
+  if (item && /^(poke|burger)-/.test(id) && !confirm(`Rimuovere ${item.name} dal carrello?`)) return;
   cart = cart.filter(c => c.id !== id);
   const el = document.getElementById('qty-' + id);
   if (el) el.textContent = '0';
@@ -890,7 +893,7 @@ function addFavouriteById(itemId) {
 
 function removeFavouriteById(itemId) {
   const f = _favourites.find(x => x.itemId === itemId);
-  if (f) toggleFavourite(f.itemId, f.name, f.category, f.price);
+  if (f && confirm(`Eliminare "${f.name}" dai preferiti?`)) toggleFavourite(f.itemId, f.name, f.category, f.price);
 }
 
 function isFavourite(itemId) {
@@ -1110,17 +1113,10 @@ function showRejectionModal(order) {
 
   const payMethod = order.paymentMethod || '';
   let refundHTML = '';
-  if (payMethod === 'paypal') {
-    refundHTML = `<div class="refund-box refund-paypal">
-      <strong>💳 Rimborso PayPal</strong><br>
-      Il rimborso verrà accreditato automaticamente sul tuo Paypal entro 24 ore.
-      Per assistenza scrivi a <a href="mailto:pygabba@gmail.com">Gabriele Felici</a>
-    </div>`;
-  } else if (payMethod === 'satispay') {
-    refundHTML = `<div class="refund-box refund-satispay">
-      <strong>💸 Rimborso Satispay</strong><br>
-      Il rimborso verrà accreditato automaticamente sul tuo Satispay entro 24 ore.
-      Per assistenza scrivi a <a href="mailto:pygabba@gmail.com">Gabriele Felici</a>
+  if (payMethod === 'paypal' || payMethod === 'satispay') {
+    refundHTML = `<div class="refund-box refund-${payMethod}">
+      <strong>Hai già pagato?</strong><br>
+      Per il rimborso scrivi a <a href="mailto:pygabba@gmail.com">Gabriele Felici</a>
     </div>`;
   }
   document.getElementById('rejectedRefundInfo').innerHTML = refundHTML;
