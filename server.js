@@ -11,6 +11,7 @@ const menu      = require('./lib/menu');
 const { checkOrder } = require('./public/js/pricing');
 const axios = require('axios');
 const { requireKey } = require('./lib/auth');
+const { createPayments } = require('./lib/payments');
 
 const url = `https://poke-whp.onrender.com/`; // Render URL
 const interval = 300000; // Interval in milliseconds (300 seconds)
@@ -137,6 +138,7 @@ async function sendItemRefundEmail({ to, orderNumber, itemName, paymentMethod })
 
 // ── In-memory orders (same as before) ────────────────────────────────────────
 const orders = [];
+const payments = createPayments();
 
 // ── Static pages ──────────────────────────────────────────────────────────────
 app.get('/',        (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
@@ -196,6 +198,7 @@ app.post('/api/orders', async (req, res) => {
     createdAt:     new Date().toISOString(),
   };
   orders.push(order);
+  payments.settle(orders);   // il pagamento di solito arriva prima dell'ordine
 
   // Persist order history to MongoDB
   let realOrderCount = countRealOrdersInMemory(customer);
@@ -332,6 +335,17 @@ app.get('/api/orders/:id/status-check', (req, res) => {
     rejectionReason: order.rejectionReason || '',
     paymentMethod:   order.paymentMethod   || '',
   });
+});
+
+// ── Notifiche di pagamento inoltrate dall'app ────────────────────────────────
+app.post('/api/payments', adminOnly, (req, res) => {
+  const { method, title, text, key, postedAt } = req.body;
+  if (![method, title, text, key].every(v => typeof v === 'string' && v.length <= 1000) || !Number.isFinite(postedAt)) {
+    return res.status(400).json({ error: 'Notifica non valida' });
+  }
+  const result = payments.add({ method, title, text, key, postedAt }, orders);
+  if (!result.parsed) console.log(`Notifica ${method.slice(0, 20)} non riconosciuta`);   // senza testo: dati personali
+  res.json(result);
 });
 
 // ── Customer: get history + favourites ────────────────────────────────────────
