@@ -8,6 +8,7 @@ const nodemailer = require('nodemailer');
 const MongoStore = require('connect-mongo');
 const Customer  = require('./models/Customer');
 const menu      = require('./lib/menu');
+const { checkOrder } = require('./public/js/pricing');
 const axios = require('axios');
 
 const url = `https://poke-whp.onrender.com/`; // Render URL
@@ -153,51 +154,67 @@ function countRealOrdersInMemory(customer) {
   return orders.filter(o => o.customerName === customer && o.status !== 'rejected' && (o.items || []).some(i => !i.refunded)).length;
 }
 
+// Controllo dei prezzi prima che il cliente paghi
+app.post('/api/orders/check', (req, res) => {
+  const result = checkOrder(menu, req.body.items, req.body.total);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  res.json({ success: true });
+});
+
+const optionalText = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
+
 app.post('/api/orders', async (req, res) => {
-  const { customerName, tableNumber, items, total, notes, bacchette, customerEmail, paymentMethod } = req.body;
-  const customer = customerName ? customerName.trim() : null;
+  const { customerName, items, total, notes, bacchette, customerEmail, paymentMethod, payerName } = req.body;
+  const customer = typeof customerName === 'string' ? customerName.trim() : '';
+  if (!customer || customer.length > 100 || !optionalText(notes, 500) || !optionalText(payerName, 60)
+      || !optionalText(customerEmail, 200) || !['paypal', 'satispay'].includes(paymentMethod)) {
+    return res.status(400).json({ error: 'Dati dell\'ordine non validi.' });
+  }
+  const checked = checkOrder(menu, items, total);
+  if (!checked.ok) return res.status(400).json({ error: checked.error });
 
   const order = {
     id:            uuidv4(),
     orderNumber:   orders.length + 1,
-    customerName:  customer || 'Cliente',
+    customerName:  customer,
     customerEmail: customerEmail || null,
-    paymentMethod: paymentMethod || 'unknown',
-    tableNumber:   tableNumber || '-',
-    items, total, notes, bacchette: !!bacchette,
+    paymentMethod,
+    payerName:     (payerName || '').trim(),
+    tableNumber:   '-',
+    items:         checked.items,
+    total:         checked.total,
+    notes:         notes || '',
+    bacchette:     !!bacchette,
     status:        'pending',
-    paid:          false,   // confermato a mano dalla cucina
+    paid:          false,
     createdAt:     new Date().toISOString(),
   };
   orders.push(order);
 
   // Persist order history to MongoDB
-  let realOrderCount = null;
-  if (customer) {
-    realOrderCount = countRealOrdersInMemory(customer);
-    try {
-      const historyEntry = {
-        orderId:     order.id,
-        orderNumber: order.orderNumber,
-        customer:    order.customerName,
-        date:        order.createdAt,
-        items:       order.items,
-        total:       parseFloat(order.total),
-        notes:       order.notes || '',
-        bacchette:   !!bacchette,
-      };
-      let doc = await Customer.findOne({ 'orderHistory.customer': customer });
-      if (doc) {
-        doc.orderHistory.push(historyEntry);
-        await doc.save();
-        realOrderCount = countRealOrders(doc, customer);
-      } else {
-        const created = await Customer.create({ orderHistory: [historyEntry], favourites: [] });
-        realOrderCount = countRealOrders(created, customer);
-      }
-    } catch (err) {
-      console.error('Failed to save order history:', err.message);
+  let realOrderCount = countRealOrdersInMemory(customer);
+  try {
+    const historyEntry = {
+      orderId:     order.id,
+      orderNumber: order.orderNumber,
+      customer:    order.customerName,
+      date:        order.createdAt,
+      items:       order.items,
+      total:       parseFloat(order.total),
+      notes:       order.notes || '',
+      bacchette:   !!bacchette,
+    };
+    let doc = await Customer.findOne({ 'orderHistory.customer': customer });
+    if (doc) {
+      doc.orderHistory.push(historyEntry);
+      await doc.save();
+      realOrderCount = countRealOrders(doc, customer);
+    } else {
+      const created = await Customer.create({ orderHistory: [historyEntry], favourites: [] });
+      realOrderCount = countRealOrders(created, customer);
     }
+  } catch (err) {
+    console.error('Failed to save order history:', err.message);
   }
 
   res.json({ success: true, order, realOrderCount });

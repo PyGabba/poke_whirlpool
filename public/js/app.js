@@ -377,6 +377,34 @@ function setupCart() {
 function openCart()  { document.getElementById('cartDrawer').classList.add('open');    document.getElementById('cartOverlay').classList.add('show'); }
 function closeCart() { document.getElementById('cartDrawer').classList.remove('open'); document.getElementById('cartOverlay').classList.remove('show'); }
 
+const SEND_FAILED = "Ordine non inviato. Se hai già pagato, contatta l'organizzatore.";
+let _checkingPayment = false;
+
+// Controlla l'ordine sul server prima di aprire il pagamento
+async function startPayment(method) {
+  if (_checkingPayment) return;
+  if (!cart.length) { alert('Il carrello è vuoto!'); return; }
+  if (!validateName()) return;
+  // la finestra va aperta subito nel tocco: dopo un await il telefono la blocca
+  const win = isMobileDevice() ? window.open('', '_blank') : null;
+  _checkingPayment = true;
+  try {
+    const total = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
+    const res = await fetch('/api/orders/check', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ items: splitByPerson(cart, mainName()), total: total.toFixed(2) }),
+    });
+    if (!res.ok) throw new Error((await res.json()).error);
+    (method === 'paypal' ? openPaypalModal : openSatispayModal)(win);
+  } catch (e) {
+    if (win) win.close();
+    alert(e.message || 'Errore di connessione. Riprova.');
+  } finally {
+    _checkingPayment = false;
+  }
+}
+
 async function submitOrder(paymentMethod) {
   const total = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
   const res = await fetch('/api/orders', {
@@ -398,6 +426,9 @@ async function submitOrder(paymentMethod) {
 function showSuccessModal(orderNumber, name, total, realOrderCount) {
   const modalText = document.getElementById('modalText');
   modalText.textContent = `Ordine #${realOrderCount || orderNumber}${name ? ` per ${name}` : ''} · € ${total.toFixed(2).replace('.', ',')}`;
+  const waiting = document.createElement('div');
+  waiting.textContent = 'In attesa di conferma del pagamento.';
+  modalText.appendChild(waiting);
   if (realOrderCount) {
     const line = document.createElement('div');
     line.style.cssText = 'margin-top:0.6rem;font-weight:600';
@@ -440,11 +471,7 @@ function validateName() {
 
 function setupOrder() {
   // Satispay
-  document.getElementById('satispayBtn').addEventListener('click', () => {
-    if (!cart.length) { alert('Il carrello è vuoto!'); return; }
-    if (!validateName()) return;
-    openSatispayModal();
-  });
+  document.getElementById('satispayBtn').addEventListener('click', () => startPayment('satispay'));
   document.getElementById('closeSatispay').addEventListener('click', closeSatispayModal);
   document.getElementById('satispayConfirm').addEventListener('click', async () => {
     const btn  = document.getElementById('satispayConfirm');
@@ -453,17 +480,14 @@ function setupOrder() {
     try {
       const { data, total } = await submitOrder('satispay');
       if (data.success) { closeSatispayModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount); startRejectionPolling(data.order.id); }
-    } catch(e) { alert("Errore nell'invio. Riprova."); }
+      else alert(`${SEND_FAILED}\n${data.error || ''}`);
+    } catch(e) { alert(SEND_FAILED); }
     btn.querySelector('#satispayBtnText').textContent = '✓ Ho pagato — Invia ordine';
     btn.disabled = false;
   });
 
   // PayPal
-  document.getElementById('checkoutBtn').addEventListener('click', () => {
-    if (!cart.length) { alert('Il carrello è vuoto!'); return; }
-    if (!validateName()) return;
-    openPaypalModal();
-  });
+  document.getElementById('checkoutBtn').addEventListener('click', () => startPayment('paypal'));
   document.getElementById('closePaypal').addEventListener('click', closePaypalModal);
   document.getElementById('paypalConfirm').addEventListener('click', async () => {
     const btn  = document.getElementById('paypalConfirm');
@@ -472,7 +496,8 @@ function setupOrder() {
     try {
       const { data, total } = await submitOrder('paypal');
       if (data.success) { closePaypalModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount); startRejectionPolling(data.order.id); }
-    } catch(e) { alert("Errore nell'invio. Riprova."); }
+      else alert(`${SEND_FAILED}\n${data.error || ''}`);
+    } catch(e) { alert(SEND_FAILED); }
     btn.querySelector('#paypalBtnText').textContent = '✓ Ho pagato — Invia ordine';
     btn.disabled = false;
   });
@@ -490,11 +515,11 @@ function isMobileDevice() {
 const PAYPAL_ME = 'gabrielefelici98';
 let _paypalTimerInterval = null;
 
-function openPaypalModal() {
+function openPaypalModal(win) {
   const total     = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
   const amount    = total.toFixed(2);
   const paypalUrl = `https://www.paypal.com/paypalme/${PAYPAL_ME}/${amount}EUR`;
-  if (isMobileDevice()) window.open(paypalUrl, '_blank');
+  if (win) win.location = paypalUrl;
   document.getElementById('paypalAmount').textContent = `€ ${amount.replace('.', ',')}`;
   const container = document.getElementById('qrCanvas').parentElement;
   container.innerHTML = '<div id="qrCanvas"></div>';
@@ -526,11 +551,11 @@ function closePaypalModal() {
 const SATISPAY_NAME = 'S6Y-CON--77B75E49-43A0-40D4-9D20-9620A9B11D88';
 let _satispayTimerInterval = null;
 
-function openSatispayModal() {
+function openSatispayModal(win) {
   const total       = cart.reduce((s, i) => s + i.price * (i.qty || 1), 0);
   const amount      = total.toFixed(2);
   const satispayUrl = `https://web.satispay.com/app/match/link/user/${SATISPAY_NAME}?amount=${amount*100}&currency=EUR`;
-  if (isMobileDevice()) window.open(satispayUrl, '_blank');
+  if (win) win.location = satispayUrl;
   document.getElementById('satispayAmount').textContent = `€ ${amount.replace('.', ',')}`;
   const container = document.getElementById('satispayQrCanvas').parentElement;
   container.innerHTML = '<div id="satispayQrCanvas"></div>';
