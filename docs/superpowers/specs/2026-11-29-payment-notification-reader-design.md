@@ -36,7 +36,7 @@ Confirm Satispay and PayPal payments without checking the wallet apps by hand. A
 
 ## Meaning of "accept" and "dismiss"
 
-Orders appear in the kitchen immediately, marked "Da verificare", as today.
+An order reaches the kitchen only after it is accepted. Until then the order page shows "Ordine in attesa di conferma" (changed 2026-11-29 after the first test).
 
 - **Accept** sets `paid = true`. It does not change the preparation status.
 - **Dismiss** uses the existing reject route, including the rejection email.

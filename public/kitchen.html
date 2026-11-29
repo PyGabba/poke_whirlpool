@@ -516,13 +516,16 @@ function unlock() {
   loadOrders();
 }
 
+// In cucina arrivano solo gli ordini accettati da Poke Reader
+const kitchenOrders = orders => orders.filter(o => o.paid !== false);
+
 async function loadOrders() {
   try {
     let res = storedKey() ? await api('/api/orders') : null;
     const unlocked = !!res && res.ok;
     if (!unlocked) res = await fetch('/api/orders/public');
     if (!res.ok) throw new Error('load failed');
-    const orders = await res.json();
+    const orders = kitchenOrders(await res.json());
     document.getElementById('btn-prepare-archive').hidden = !unlocked;
     document.getElementById('btn-key').hidden = unlocked;
 
@@ -585,7 +588,7 @@ async function loadOrders() {
 async function prepareOrArchiveAll() {
   const res = await api('/api/orders');
   if (!res.ok) return loadOrders();
-  const orders = await res.json();
+  const orders = kitchenOrders(await res.json());
   const active = orders.filter(o => o.status !== 'done' && o.status !== 'rejected');
   const pending = active.filter(o => o.status === 'pending' || o.status === 'received');
   const preparing = active.filter(o => o.status === 'preparing' || o.status === 'ready');

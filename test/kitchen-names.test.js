@@ -1,7 +1,7 @@
 const a = require('assert');
 const h = require('fs').readFileSync(__dirname + '/../public/kitchen.html', 'utf8');
 const js = h.slice(h.indexOf('<script>') + 8, h.lastIndexOf('</script>'));
-const { rowsForOrder } = new Function('document', 'setInterval', 'fetch', 'localStorage', js + ';return {rowsForOrder}')(
+const { rowsForOrder, kitchenOrders } = new Function('document', 'setInterval', 'fetch', 'localStorage', js + ';return {rowsForOrder, kitchenOrders}')(
   { getElementById: () => ({}) }, () => 0, () => new Promise(() => {}), { getItem: () => null });
 const rows = o => rowsForOrder(o, true);
 const order = items => ({ id: 'x', orderNumber: 1, status: 'pending', createdAt: new Date().toISOString(), total: '9', customerName: 'Gabri', items });
@@ -58,4 +58,6 @@ a(!html.includes('<b>') && html.includes('&lt;b&gt;'));
 a(!rows(order([poke('Anna')])).includes('markPaid'));
 a(rows(order([poke('Anna')])).includes('refundItem'));
 a(!/rejectAll|markPaid|\/paid|\/reject/.test(h));
+// in cucina solo gli ordini accettati; la vista pubblica (senza 'paid') è già filtrata dal server
+a.deepEqual(kitchenOrders([{ n: 1, paid: false }, { n: 2, paid: true }, { n: 3 }]).map(o => o.n), [2, 3]);
 console.log('kitchen names ok');

@@ -125,7 +125,7 @@ class MainActivity : Activity() {
     private fun confirmStop() {
         AlertDialog.Builder(this)
             .setTitle("Fermare il servizio?")
-            .setMessage("Niente avvisi, lettura dei pagamenti né accettazione automatica finché non lo riavvii.")
+            .setMessage("Niente avvisi, lettura dei pagamenti né accettazione automatica finché non lo riavvii. Gli ordini non accettati non arrivano in cucina.")
             .setPositiveButton("Ferma") { _, _ ->
                 Api.setStopped(this, true)
                 stopService(Intent(this, OrderService::class.java))

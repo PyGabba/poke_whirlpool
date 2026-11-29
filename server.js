@@ -235,7 +235,7 @@ app.post('/api/orders', async (req, res) => {
 
 // Vista senza chiave: solo quello che serve per preparare. Elenco dei campi esplicito.
 app.get('/api/orders/public', (req, res) => {
-  res.json(orders.filter(o => o.status !== 'done' && o.status !== 'rejected').map(o => ({
+  res.json(orders.filter(o => o.paid && o.status !== 'done' && o.status !== 'rejected').map(o => ({
     orderNumber: o.orderNumber, customerName: o.customerName, total: o.total,
     notes: o.notes, bacchette: o.bacchette, createdAt: o.createdAt,
     items: o.items.map(({ id, name, qty, price, detail, person, refunded }) => ({ id, name, qty, price, detail, person, refunded })),
@@ -335,6 +335,7 @@ app.get('/api/orders/:id/status-check', (req, res) => {
   if (!order) return res.status(404).json({ error: 'Not found' });
   res.json({
     status:          order.status,
+    paid:            order.paid,
     orderNumber:     order.orderNumber,
     rejectionReason: order.rejectionReason || '',
     paymentMethod:   order.paymentMethod   || '',

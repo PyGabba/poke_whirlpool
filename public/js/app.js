@@ -475,12 +475,13 @@ async function submitOrder(paymentMethod) {
   return { data: await res.json(), total };
 }
 
-function showSuccessModal(orderNumber, name, total, realOrderCount) {
+function showSuccessModal(orderNumber, name, total, realOrderCount, paid) {
+  document.getElementById('successTitle').textContent = paid ? 'Ordine confermato!' : 'Ordine in attesa di conferma';
   const modalText = document.getElementById('modalText');
   modalText.textContent = `Ordine #${realOrderCount || orderNumber}${name ? ` per ${name}` : ''} · € ${total.toFixed(2).replace('.', ',')}`;
-  const waiting = document.createElement('div');
-  waiting.textContent = 'In attesa di conferma del pagamento.';
-  modalText.appendChild(waiting);
+  const state = document.createElement('div');
+  state.textContent = paid ? 'Pagamento ricevuto: è in cucina.' : 'Andrà in cucina dopo la conferma del pagamento.';
+  modalText.appendChild(state);
   if (realOrderCount) {
     const line = document.createElement('div');
     line.style.cssText = 'margin-top:0.6rem;font-weight:600';
@@ -532,7 +533,7 @@ function setupOrder() {
     const name = document.getElementById('customerName').value;
     try {
       const { data, total } = await submitOrder('satispay');
-      if (data.success) { closeSatispayModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount); startRejectionPolling(data.order.id); }
+      if (data.success) { closeSatispayModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount, data.order.paid); startRejectionPolling(data.order.id); }
       else alert(`${SEND_FAILED}\n${data.error || ''}`);
     } catch(e) { alert(SEND_FAILED); }
     btn.querySelector('#satispayBtnText').textContent = '✓ Ho pagato — Invia ordine';
@@ -548,7 +549,7 @@ function setupOrder() {
     const name = document.getElementById('customerName').value;
     try {
       const { data, total } = await submitOrder('paypal');
-      if (data.success) { closePaypalModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount); startRejectionPolling(data.order.id); }
+      if (data.success) { closePaypalModal(); closeCart(); showSuccessModal(data.order.orderNumber, name, total, data.realOrderCount, data.order.paid); startRejectionPolling(data.order.id); }
       else alert(`${SEND_FAILED}\n${data.error || ''}`);
     } catch(e) { alert(SEND_FAILED); }
     btn.querySelector('#paypalBtnText').textContent = '✓ Ho pagato — Invia ordine';
@@ -1100,13 +1101,20 @@ function startRejectionPolling(orderId) {
   localStorage.setItem('poke_pending_order', orderId);
   stopRejectionPolling();
   _rejectionPoller = setInterval(checkForRejection, POLL_INTERVAL);
+  showOrderState('⏳ Ordine in attesa di conferma');
+  checkForRejection();
+}
+
+function showOrderState(text) {
+  const el = document.getElementById('orderState');
+  el.textContent = text;
+  el.hidden = !text;
 }
 
 function resumeRejectionPolling() {
   const orderId = localStorage.getItem('poke_pending_order');
   if (!orderId) return;
   startRejectionPolling(orderId);
-  checkForRejection();
 }
 
 function finishRejectionPolling() {
@@ -1122,14 +1130,19 @@ async function checkForRejection() {
   if (!_pendingOrderId) return;
   try {
     const res  = await fetch(`/api/orders/${_pendingOrderId}/status-check`);
-    if (res.status === 404) return finishRejectionPolling();   // server riavviato: ordine perso
+    if (res.status === 404) {   // server riavviato: ordine perso
+      showOrderState("⚠️ Ordine non più presente. Se hai pagato, contatta l'organizzatore.");
+      return finishRejectionPolling();
+    }
     if (!res.ok) return;
     const data = await res.json();
     if (data.status === 'rejected') {
       finishRejectionPolling();
+      showOrderState('');
       showRejectionModal(data);
-    } else if (data.status === 'done' || data.status === 'ready') {
+    } else if (data.paid) {
       finishRejectionPolling();
+      showOrderState('✅ Ordine confermato: è in cucina.');
     }
   } catch (e) { /* ignore network errors */ }
 }

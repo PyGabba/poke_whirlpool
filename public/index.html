@@ -33,6 +33,7 @@
   </div>
 </header>
 <main class="main">
+  <div class="order-state" id="orderState" role="status" hidden></div>
   <section class="tab-section active" id="tab-poke">
     <h2 class="section-title">Poke Tradizionali <span class="price-badge">€ 9,90</span></h2>
     <div class="cards-grid" id="pokeTradizonaliGrid"></div>
@@ -198,7 +199,7 @@
 </div>
 
 <div class="modal-overlay" id="successModal">
-  <div class="modal"><div class="modal-icon">🍣</div><h2>Ordine inviato!</h2><p id="modalText"></p><button class="modal-btn" id="modalClose">Torna al menu</button></div>
+  <div class="modal"><div class="modal-icon">🍣</div><h2 id="successTitle">Ordine in attesa di conferma</h2><p id="modalText"></p><button class="modal-btn" id="modalClose">Torna al menu</button></div>
 </div>
 <div class="modal-overlay" id="rejectedModal">
   <div class="modal rejected-modal">
