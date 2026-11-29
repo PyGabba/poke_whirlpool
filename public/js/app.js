@@ -649,15 +649,12 @@ function addNameRow(value) {
     return el;
   };
   const input = field('name-input', 'Nome del collega', value, 40);
-  const wallets = loadWallets();
-  const accounts = Object.entries(WALLET_APPS).map(([method, app]) =>
-    field('wallet-' + method, `Nome su ${app}`, walletFor(wallets, value, method), 60));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = '✕';
   remove.setAttribute('aria-label', 'Rimuovi collega');
   remove.addEventListener('click', () => row.remove());
-  row.append(input, remove, ...accounts);
+  row.append(input, remove);
   document.getElementById('otherNames').appendChild(row);
   return input;
 }
@@ -688,10 +685,6 @@ function setupNames() {
     saveNames(main, rows.map(row => row.querySelector('.name-input').value));
     saveWallet(main, 'satispay', document.getElementById('mainSatispay').value);
     saveWallet(main, 'paypal',   document.getElementById('mainPaypal').value);
-    rows.forEach(row => {
-      const name = cleanName(row.querySelector('.name-input').value);
-      if (name && name !== main) Object.keys(WALLET_APPS).forEach(m => saveWallet(name, m, row.querySelector('.wallet-' + m).value));
-    });
     modal.classList.remove('show');
     useMainName();
     updateCartUI();
