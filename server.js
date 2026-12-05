@@ -165,6 +165,7 @@ app.patch('/api/orders/:id/paid', adminOnly, (req, res) => {
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   order.paid = true;
+  if (order.status === 'pending') order.status = 'preparing';
   res.json({ success: true, order });
 });
 
@@ -248,7 +249,7 @@ app.get('/api/customer/:name', async (req, res) => {
       customer,
       found:      doc.orderHistory.length > 0,
       realOrderCount: countRealOrders(doc, customer),
-      history:    doc.orderHistory,
+      history:    doc.orderHistory.filter(isRealHistoryEntry),   // rifiutati e rimborsati del tutto non sono "ultimo ordine"
       favourites: doc.favourites,
     });
   } catch (err) {

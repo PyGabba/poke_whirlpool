@@ -9,6 +9,7 @@ const note = (o) => ({ method: 'satispay', title: 'Satispay', text: 'nicolo  ros
 let p = make(), orders = [order('1')];
 a.deepEqual(p.add(note(), orders), { parsed: true, matched: '1' });
 a.equal(orders[0].autoPaid, true);
+a.equal(orders[0].status, 'preparing');
 
 p = make(); orders = [];                       // payment first, order later
 a.equal(p.add(note(), orders).matched, null);
