@@ -23,7 +23,7 @@ a.equal(p.add(note(), orders).matched, null);
 orders[0].paid = true; p.settle(orders);
 a.equal(orders[1].paid, false);
 
-for (const bad of [{ total: '9.91' }, { payerName: 'Nicolò' }, { paymentMethod: 'paypal' }, { status: 'rejected' }, { payerName: '' }]) {
+for (const bad of [{ total: '9.91' }, { paymentMethod: 'paypal' }, { status: 'rejected' }]) {
   p = make(); orders = [order('1', bad)];
   a.equal(p.add(note(), orders).matched, null, JSON.stringify(bad));
 }
@@ -80,3 +80,16 @@ a.equal(orders[1].paid, false);
 p.add(note({ key: 'k2', postedAt: t }), orders);
 a.equal(orders[1].paid, true);
 console.log('payments ok');
+
+// different names: unique method+amount pair still matches
+p = make(); orders = [order('1', { payerName: 'Mario', customerName: 'Luca' })];
+a.deepEqual(p.add(note(), orders), { parsed: true, matched: '1' });
+a.equal(orders[0].status, 'preparing');
+// customer name matches the payer
+p = make(); orders = [order('1', { payerName: 'Mario', customerName: 'Nicolò Rossi' }), order('2', { payerName: 'x' })];
+a.deepEqual(p.add(note(), orders), { parsed: true, matched: '1' });
+// two open orders with same amount and no name match: nobody decided automatically
+p = make(); orders = [order('1', { payerName: 'A' }), order('2', { payerName: 'B' })];
+a.deepEqual(p.add(note(), orders), { parsed: true, matched: null });
+a.equal(orders[0].paid, false);
+console.log('payments fallback ok');
